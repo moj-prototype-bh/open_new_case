@@ -133,3 +133,29 @@ test('filing links require a supported route and complete case and judgment iden
  assert.throws(()=>D.parseFilingLink('#file?route=initial&case=01/2026/01001/1&judgment=J-01'));
  assert.throws(()=>D.parseFilingLink('#file?route=appeal&case=01/2026/01001/1'));
 });
+
+test('special filing tariffs and cassation bonds use integer fils',()=>{
+ const d=D.createDraft();d.subtopics=[{name:'مثال',amount:'1000.000'}];
+ const total=()=>D.feesFor(d).items.reduce((sum,row)=>sum+row.fils,0);
+ d.caseType='مدنية';assert.equal(total(),56000);
+ d.caseType='فرز وتجنيب';assert.equal(total(),22000);
+ d.caseType='تحكيم';assert.equal(total(),42000);
+ d.subtopics[0].amount='1500';assert.equal(total(),52000);
+ d.route='cassation';assert.ok(D.feesFor(d).items.some(row=>row.label.includes('كفالة')&&row.fils===50000));
+ d.subtopics[0].amount='5.0001';assert.equal(D.feesFor(d).status,'error');
+});
+test('linked appeals import only the source file parties and support selected interim decisions',()=>{
+ const d=D.createLinkedDraft('appeal','01/2026/01002/1','I-01');
+ assert.deepEqual(d.parties.map(p=>p.ref),['P-02','C-02']);assert.ok(d.parties.every(p=>!p.identity&&!p.name&&p.origin===d.reference.number));
+ assert.throws(()=>D.createLinkedDraft('appeal',d.reference.number,'I-02'));
+ const exec=D.createLinkedDraft('appeal','04/2026/03001/1','E-01');
+ assert.deepEqual(D.caseTypeOptions(exec),['استئناف قرارات التنفيذ']);
+ const chamber=D.createLinkedDraft('cassation','05/2026/04001/1','B-01');
+ assert.deepEqual(D.caseTypeOptions(chamber),['تمييز أحكام غرفة البحرين لتسوية المنازعات']);
+});
+test('foreign agencies require the issuing country and a copy of the instrument',()=>{
+ const d=D.createDraft();Object.assign(d.applicant,{role:'agency',agency:'F-20',agencyOrigin:'foreign'});
+ assert.ok(D.validateStep(d,0).some(e=>e.field==='applicant.agencyCountry'));
+ assert.ok(D.validateStep(d,2).some(e=>e.field==='files.agency'));
+ d.applicant.agencyOrigin='local';assert.ok(!D.validateStep(d,2).some(e=>e.field==='files.agency'));
+});

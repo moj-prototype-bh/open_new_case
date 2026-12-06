@@ -23,18 +23,41 @@
    .sort((a,b)=>Number(b.availability.allowed)-Number(a.availability.allowed)||(a.availability.remainingDays??Infinity)-(b.availability.remainingDays??Infinity)||a.record.number.localeCompare(b.record.number));
  }
  function lookupPartyIdentity(type,identity,mode='valid'){
-  const source=type==='personal'?'الإحصاء':type==='company'?'السجلات التجارية':'';
-  if(!source)return {status:'invalid',message:'اختر نوع هوية يدعم الاسترجاع.'};
-  if(mode==='error')return {status:'error',source,message:'تعذر استرجاع البيانات من '+source+' في المحاكاة. أعد المحاولة.'};
-  const data=mode==='missing'?null:C.identityRecords[type].find(p=>p.identity===normalizeDigits(identity).toUpperCase());
-  return data?{status:'verified',source,identity:data.identity,data:structuredClone(data),message:'تم استرجاع بيانات تجريبية من '+source+'.'}:{status:'missing',source,message:'لم يعثر على بيانات مطابقة في سجل التجربة. راجع الرقم وأعد المحاولة.'};
+  const source={personal:'الإحصاء',company:'السجلات التجارية',government:'دليل الجهات الحكومية'}[type];
+  if(!source)return {status:'invalid',message:'اختر نوع الهوية.'};
+  if(mode==='error')return {status:'error',message:'تعذر الربط بالجهة المعنية. أعد المحاولة.'};
+  const ref=mode==='missing'?null:C.authorityLinks[type][normalizeDigits(identity).toUpperCase()];
+  return typeof ref==='string'?{status:'verified',ref,source,message:'تم ربط الطرف بالجهة المعنية.'}:{status:'missing',message:'لم يُعثر على سجل مطابق. راجع الرقم وأعد المحاولة.'};
+ }
+ function importAppealParties(d){
+  if(d.route!=='appeal')return;
+  const number=d.reference.data?.original;
+  const rows=C.firstInstanceParties[number]||[];
+  d.parties=rows.map(([ref,identityType,side])=>({id:'source-'+ref,ref,identityType,role:C.routes.appeal.roles[side],origin:number}));
+  d.partyEditor=party();
+ }
+ function migrateDraft(d){
+  if(d.workflowVersion===2)return d;
+  const map=[0,1,0,2,3];
+  d.step=map[d.step]??0;d.maxStep=Math.max(d.step,[0,1,1,2,3][d.maxStep]??0);
+  d.parties=(d.parties||[]).flatMap(p=>{
+   const link=lookupPartyIdentity(p.identityType,p.identity);
+   return link.status==='verified'?[{id:p.id,ref:link.ref,role:p.role,identityType:p.identityType}]:[];
+  });
+  d.partyEditor=party();
+  if(d.route==='appeal'&&d.reference.status==='verified')importAppealParties(d);
+  if(d.status==='draft'&&d.payment.status!=='pending'&&d.payment.status!=='paid'){
+   if(validateStep(d,0).length)d.step=0;
+   invalidate(d);
+  }
+  d.workflowVersion=2;d.method='card';return d;
  }
  const address=()=>({location:'local',flat:'',building:'',alpha:'',road:'',block:'',country:'',city:'',detail:''});
- function party(){return {id:'',lookup:{status:'idle'},identityType:'personal',identity:'',name:'',gender:'',nationality:'',role:'',mobile:'',email:'',address:address()};}
+ function party(){return {id:'',lookup:{status:'idle'},identityType:'personal',identity:'',role:''};}
  function createDraft(route='initial'){
   const id=uid('DRAFT');
-  return {id,caseNumber:caseNumber({id,route,year:new Date().getFullYear()}),revision:0,route,step:0,maxStep:0,status:'draft',updatedAt:null,
-   applicant:{name:'مستخدم تجريبي',personalId:'DEMO-USER-01',role:'self',agency:'',government:'',mobile:'',email:'',confirmEmail:'',address:address()},
+  return {id,workflowVersion:2,method:'card',caseNumber:caseNumber({id,route,year:new Date().getFullYear()}),revision:0,route,step:0,maxStep:0,status:'draft',updatedAt:null,
+   applicant:{name:'مستخدم تجريبي',personalId:'DEMO-USER-01',role:'self',agency:'',agencyOrigin:'local',agencyCountry:'',government:'',mobile:'',email:'',confirmEmail:'',address:address()},
    caseType:'',reference:{number:'',status:'idle',judgment:'',data:null},
    topic:{main:'',relatedCase:'',saved:false,courts:[],courtId:'',courtStatus:'idle'},
    subtopics:[],subEditor:{id:'',name:'',amount:''},parties:[],partyEditor:party(),
@@ -58,7 +81,24 @@
  function feesFor(d){
   if(d.demo.fee==='error')return {status:'error',items:[]};
   if(d.demo.fee==='zero')return {status:'ready',items:[]};
-  return {status:'ready',items:[{label:'الرسوم المطلوبة',fils:76500},{label:'رسوم اللائحة',fils:1000},{label:'رسوم الإحضاريات',fils:1000}]};
+  const special=specialTopic(d);
+  const rule=C.tariffs[special||'ordinary'];
+  let total=0;
+  for(const row of d.subtopics){
+   const amount=toFils(row.amount);
+   if(amount===null||!Number.isSafeInteger(total+amount))return {status:'error',items:[]};
+   total+=amount;
+  }
+  if(!Number.isSafeInteger(total*rule.bps))return {status:'error',items:[]};
+  const items=[{label:rule.label,fils:rule.base+Math.round(total*rule.bps/10000)},
+   {label:'رسوم اللائحة',fils:1000},{label:'رسوم الإحضاريات',fils:1000}];
+  if(d.route==='cassation')items.push({label:'كفالة الطعن بالتمييز',fils:C.tariffs.cassationBond});
+  return {status:'ready',items};
+ }
+ function specialTopic(d){
+  if(d.route!=='initial')return '';
+  if(d.caseType==='فرز وتجنيب')return 'partition';
+  return d.caseType==='تحكيم'?'arbitration':'';
  }
  function finalAction(fee){
   if(fee.status!=='ready')return 'unavailable';
@@ -91,6 +131,7 @@
  function caseTypeOptions(d){return challengeMapping(d).types;}
  function clearReference(d){
   d.reference={number:d.reference.number,status:'idle',data:null,judgment:'',message:''};
+  if(d.route==='appeal'){d.parties=[];d.partyEditor=party();}
   d.caseType='';d.topic.main='';d.subtopics=[];d.subEditor={id:'',name:'',amount:''};d.entry='';
   invalidate(d,'court');
  }
@@ -122,7 +163,7 @@
   const availability=appealAvailability(d);
   if(!availability.allowed)throw new Error(availability.reason);
   d.reference.number=result.data.number;d.topic.main=result.data.topic;
-  d.subtopics=referenceRequests(result.data);d.entry='linked';return d;
+  d.subtopics=referenceRequests(result.data);d.entry='linked';importAppealParties(d);return d;
  }
  function parseFilingLink(hash){
   if(!hash.startsWith('#file?'))return null;
@@ -132,13 +173,13 @@
  }
 
  function docsFor(d){
-  if(d.route==='initial')return C.attachments;
-  return [
+  const docs=d.route==='initial'?C.attachments:[
    {id:'identity',name:'مستند هوية مقدم الطعن — مثال تجريبي',required:true},
    {id:'statement',name:d.route==='appeal'?'لائحة الاستئناف — مثال تجريبي':'لائحة الطعن بالتمييز — مثال تجريبي',required:true},
    {id:'judgment',name:'صورة الحكم المطعون فيه — مثال تجريبي',required:true},
    ...C.attachments.filter(x=>['agency','other','translation'].includes(x.id))
   ];
+  return docs.map(doc=>doc.id==='agency'&&d.applicant.role==='agency'&&d.applicant.agencyOrigin==='foreign'?{...doc,name:'صورة الوكالة الخارجية',required:true}:doc);
  }
  const present=v=>String(v??'').trim().length>0;
  const email=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
@@ -150,16 +191,11 @@
  function validateParty(p,d){
   const e=[];const add=(f,m)=>e.push({field:'partyEditor.'+f,message:m});
   if(!C.identityTypes.some(t=>t.id===p.identityType))add('identityType','اختر نوع الهوية من القائمة.');
-  if(p.identityType==='government'&&!C.governmentEntities.some(g=>g.id===p.identity&&g.label===p.name))add('identity','اختر الهيئة الحكومية من القائمة.');
-  if(!present(p.identity))add('identity','أدخل رقم هوية الطرف.');
-  if(!present(p.name))add('name','أدخل اسم الطرف.');
   if(!C.routes[d.route].roles.includes(p.role))add('role','اختر صفة الطرف.');
-  if(p.identityType==='personal'){
-   if(!p.gender)add('gender','اختر الجنس.'); if(!C.nationalities.includes(p.nationality))add('nationality','اختر الجنسية من القائمة.');
-  }
-  if(p.email&&!email(p.email))add('email','أدخل بريدًا إلكترونيًا صحيحًا للطرف.');
-  if(d.parties.some(x=>x.id!==p.id&&x.identityType===p.identityType&&x.identity.trim()===p.identity.trim()&&x.role===p.role))add('identity','هذا الطرف مضاف بالفعل بالهوية والصفة نفسيهما.');
-  return e.concat(addressErrors(p.address,'partyEditor.address'));
+  const expected=lookupPartyIdentity(p.identityType,p.identity,d.demo.identity);
+  if(expected.status!=='verified'||p.lookup?.ref!==expected.ref)add('identity','اربط هوية الطرف بالجهة المعنية أولاً.');
+  if(d.parties.some(x=>x.id!==p.id&&x.ref===expected.ref&&x.role===p.role))add('identity','هذا الطرف مضاف بالصفة نفسها.');
+  return e;
  }
  function validateStep(d,step){
   const e=[]; const add=(field,message)=>e.push({field,message});
@@ -174,13 +210,18 @@
    const a=d.applicant;
    if(!a.role)add('applicant.role','اختر صفة مقدم الطلب.');
    if(a.role==='agency'&&!present(a.agency))add('applicant.agency','أدخل رقم الوكالة لاستكمال التجربة.');
+   if(a.role==='agency'&&a.agencyOrigin==='foreign'&&!present(a.agencyCountry))add('applicant.agencyCountry','أدخل بلد إصدار الوكالة الخارجية.');
    if(a.role==='government'&&!C.governments.includes(a.government))add('applicant.government','اختر الجهة الحكومية.');
    if(!present(a.mobile))add('applicant.mobile','أدخل رقم الهاتف النقال.');
    if(!email(a.email))add('applicant.email','أدخل بريدًا إلكترونيًا صحيحًا.');
    if(!present(a.confirmEmail)||a.email!==a.confirmEmail)add('applicant.confirmEmail','يجب أن يطابق تأكيد البريد البريد الإلكتروني.');
    e.push(...addressErrors(a.address,'applicant.address'));
+   if(!d.parties.length)add('parties','أضف أطراف الطلب قبل المواصلة.');
+   else for(const role of C.routes[d.route].roles)if(!d.parties.some(p=>p.role===role))add('parties','أضف طرفًا بصفة «'+role+'» لاستكمال السيناريو التجريبي.');
+   if(d.partyEditor.identity)add('partyEditor.identity','أضف الطرف الجاري إدخاله أو ألغِ إدخاله قبل المواصلة.');
   }
   if(step===1){
+   if(d.route==='initial'&&(specialTopic(d)||['partition','arbitration'].includes(d.topic.main))&&d.topic.main!==specialTopic(d))add('topic.main','استخدم الموضوع المرتبط بنوع الدعوى.');
    if(!C.topics.some(t=>t.id===d.topic.main))add('topic.main','اختر الموضوع الرئيسي.');
    if(d.route!=='initial'&&d.topic.main!==d.reference.data?.topic)add('topic.main','يجب أن يطابق الموضوع مرجع الطعن في هذا النموذج.');
    if(d.subtopics.length<minimumSubrequests(d))add('subtopics','أضف طلبًا فرعيًا واحدًا على الأقل لهذا النوع من الدعاوى وفق سياسة التجربة.');
@@ -192,27 +233,23 @@
    if(d.subtopics.some(x=>toFils(x.amount)===null))add('subtopics','راجع مبالغ الطلبات الفرعية.');
   }
   if(step===2){
-   if(!d.parties.length)add('parties','أضف أطراف الطلب قبل المواصلة.');
-   else for(const role of C.routes[d.route].roles)if(!d.parties.some(p=>p.role===role))add('parties','أضف طرفًا بصفة «'+role+'» لاستكمال السيناريو التجريبي.');
-   if(d.partyEditor.name||d.partyEditor.identity)add('partyEditor.name','أضف الطرف الجاري إدخاله أو ألغِ إدخاله قبل المواصلة.');
-  }
-  if(step===3){
    for(const doc of docsFor(d))if(doc.required&&!d.files.some(f=>f.category===doc.id&&f.blob instanceof Blob))add('files.'+doc.id,'أرفق: '+doc.name);
    if(!d.session)add('session','اختر طريقة حضور الجلسة.');
   }
-  if(step===4){
+  if(step===3){
    if(d.fee.status!=='ready')add('fees','انتظر تأكيد الرسوم أو أعد المحاولة.');
+   if(finalAction(d.fee)==='pay'&&!C.paymentMethods.some(m=>m.id===d.method))add('method','اختر طريقة استكمال القيد.');
    if(!d.ack)add('ack','يرجى الموافقة على الإقرار.');
   }
   return e.map(x=>({...x,step}));
  }
- function validateFinal(d){return [0,1,2,3,4].flatMap(i=>validateStep(d,i));}
- function canStartPayment(d){return !['pending','paid'].includes(d.payment.status)&&d.status!=='registered';}
+ function validateFinal(d){return [0,1,2,3].flatMap(i=>validateStep(d,i));}
+ function canStartPayment(d){return !['pending','paid'].includes(d.payment.status)&&d.status==='draft';}
  function completeRegistration(d){
   if(d.registration)return d;
   d.status='registered';d.registration={number:caseNumber(d),date:new Date().toISOString()};return d;
  }
  function escape(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- const api={challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
+ const api={specialTopic,migrateDraft,importAppealParties,challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.LawsuitDomain=api;
 })(typeof window==='undefined'?globalThis:window);

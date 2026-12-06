@@ -30,7 +30,7 @@ const qa=process.env.QA_DIR||process.cwd();
  async function run(name,fn){if(process.env.TEST_FILTER&&!name.includes(process.env.TEST_FILTER))return;await fn();console.log('PASS '+name);passed++;}
  try{
   await run('dashboard notifications show eligible and expired cases at all widths',async()=>{
-   const p=await fresh();await expect(p.locator('.filing-notification')).toHaveCount(6);
+   const p=await fresh();await expect(p.locator('.filing-notification')).toHaveCount(10);
    await expect(p.locator('.filing-notification').first()).toContainText('2 أيام');
    await expect(p.locator('.filing-notification').filter({hasText:'انتهت المدة'})).toContainText('انتهت المدة');
    await expect(p.locator('.filing-notification').filter({hasText:'انتهت المدة'}).locator('a')).toHaveCount(0);
@@ -72,7 +72,7 @@ const qa=process.env.QA_DIR||process.cwd();
    await scenario(p,{asOfDate:'2026-11-14'});await expect(p.locator('.filing-availability')).toContainText('ينتهي التقديم اليوم');
    await next(p,'موضوع الدعوى والمحكمة');await act(p,'back').click();
    await scenario(p,{asOfDate:'2026-11-15'});await expect(p.locator('.filing-availability')).toContainText('انتهت مدة التقديم');
-   await act(p,'next').click();await expect(p.locator('#step-heading')).toHaveText('بيانات مقدم الطلب');
+   await act(p,'next').click();await expect(p.locator('#step-heading')).toHaveText('مقدم الطلب وأطراف الدعوى');
    await expect(p.locator('#error-summary')).toContainText('انتهت');
    await act(p,'save-exit').click();await expect(p.getByRole('heading',{name:'ملفاتي القضائية',level:1,exact:true})).toBeVisible();await p.reload();await act(p,'resume').click();
    await expect(p.locator('.filing-availability')).toContainText('انتهت');
@@ -94,18 +94,18 @@ const qa=process.env.QA_DIR||process.cwd();
    await act(p,'save-topic').click();await act(p,'next').click();await expect(p.locator('#error-summary')).toContainText('أضف طلبًا فرعيًا');
    await fill(p);await act(p,'save-topic').click();await p.screenshot({path:path.join(qa,'topic-v2.png'),fullPage:true});
    for(const width of [320,768,1024,1440]){await p.setViewportSize({width,height:1050});await audit(p,'requests '+width);}
-   await next(p,'أطراف الدعوى');
+   await next(p,'المرفقات وطريقة الجلسة');
    const q=await fresh();await act(q,'new').click();await q.locator('[data-route="initial"]').click();await fill(q);
    await field(q,'caseType').fill('شرعية');await next(q,'موضوع الدعوى والمحكمة');
    await field(q,'topic.main').selectOption('interference');await expect(q.locator('.request-rule')).toContainText('اختيارية');
-   await act(q,'save-topic').click();await next(q,'أطراف الدعوى');
+   await act(q,'save-topic').click();await next(q,'المرفقات وطريقة الجلسة');
   });
   await run('review preserves hierarchy and selected judgment and expiry blocks final confirmation',async()=>{
    const p=await fresh('#file?route=appeal&case=01/2026/01001/1&judgment=J-01');await expect(field(p,'reference.judgment')).toHaveValue('J-01');
    await fill(p);await next(p,'موضوع الدعوى والمحكمة');
    await expect(p.locator('#field-subtopics')).toContainText('مطالبة مالية');
    await expect(p.locator('[data-action="add-subtopic"]')).toHaveCount(0);
-   await act(p,'save-topic').click();await next(p,'أطراف الدعوى');await fill(p);
+   await act(p,'save-topic').click();
    await next(p,'المرفقات وطريقة الجلسة');await fill(p);await next(p,'راجع طلبك قبل التأكيد');
    const ref=p.locator('.review-section').filter({has:p.getByRole('heading',{name:'القضية والحكم محل الطعن',exact:true})});
    await expect(ref).toContainText('01/2026/01001/1');await expect(ref).toContainText('الحكم التجريبي الأول');
@@ -116,7 +116,7 @@ const qa=process.env.QA_DIR||process.cwd();
    await scenario(p,{asOfDate:'2026-11-21'});await field(p,'ack').check();
    await expect(act(p,'final')).toBeDisabled();await expect(p.locator('.filing-availability')).toContainText('انتهت مدة التقديم');
    await act(p,'save-exit').click();await expect(p.getByRole('heading',{name:'ملفاتي القضائية',level:1,exact:true})).toBeVisible();await p.reload();await act(p,'resume').click();
-   await expect(p.locator('#step-heading')).toHaveText('بيانات مقدم الطلب');
+   await expect(p.locator('#step-heading')).toHaveText('مقدم الطلب وأطراف الدعوى');
    await expect(field(p,'reference.judgment')).toHaveValue('J-01');
   });
   await run('malformed, mismatched and expired direct links never create a filing',async()=>{

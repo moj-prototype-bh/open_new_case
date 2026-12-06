@@ -86,12 +86,12 @@ const qa=process.env.QA_DIR||process.cwd();
    await p.goto(base);await expect(act(p,'new')).toBeVisible();
    await p.evaluate(async()=>{
     const d=LawsuitDomain.createLinkedDraft('appeal','01/2026/01001/1','J-01');
-    d.caseType='مدنية';d.step=4;d.maxStep=4;d.applicant.mobile='12345678';
+    delete d.workflowVersion;d.caseType='مدنية';d.step=4;d.maxStep=4;d.applicant.mobile='12345678';
     delete d.reference.data.originalType;delete d.reference.data.jurisdiction;
     await LawsuitStore.save(d);
    });
    await p.reload();await act(p,'resume').click();
-   await expect(p.locator('#step-heading')).toHaveText('بيانات مقدم الطلب');
+   await expect(p.locator('#step-heading')).toHaveText('مقدم الطلب وأطراف الدعوى');
    await expect(field(p,'caseType')).toHaveValue('');
    await expect(field(p,'caseType').locator('option')).toHaveText(['اختر من القائمة','استئناف مدني']);
    await expect(field(p,'applicant.mobile')).toHaveValue('12345678');

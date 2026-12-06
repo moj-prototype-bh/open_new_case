@@ -48,7 +48,7 @@ test('unknown, unavailable and incomplete mappings never expose a general list',
  assert.deepEqual(D.caseTypeOptions(d),[]);
 });
 
-test('changing a reference clears stale types and retrieved data but preserves user entries',()=>{
+test('changing a reference clears stale types and retrieved data and imported parties but preserves documents and applicant data',()=>{
  const d=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');
  d.caseType='استئناف مدني';d.applicant.mobile='12345678';d.topic.relatedCase='separate-link';
  d.parties=[{id:'p1'}];d.files=[{id:'f1'}];d.topic.saved=true;d.topic.courtId='old';
@@ -56,7 +56,7 @@ test('changing a reference clears stale types and retrieved data but preserves u
  assert.equal(d.caseType,'');assert.equal(d.reference.data,null);assert.equal(d.reference.judgment,'');
  assert.equal(d.topic.main,'');assert.deepEqual(d.subtopics,[]);assert.equal(d.topic.courtId,'');
  assert.equal(d.applicant.mobile,'12345678');assert.equal(d.topic.relatedCase,'separate-link');
- assert.deepEqual(d.parties,[{id:'p1'}]);assert.deepEqual(d.files,[{id:'f1'}]);
+ assert.deepEqual(d.parties,[]);assert.deepEqual(d.files,[{id:'f1'}]);
 });
 
 test('a previously selected type is rechecked against current mappings at final submission',()=>{
