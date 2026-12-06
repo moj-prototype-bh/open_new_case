@@ -159,3 +159,19 @@ tr.applicant-row td{background:#f6f9fc}
 .sub-fee small{display:block;font-size:10px;color:var(--muted)}
 .fee-subtotal{background:var(--brand-soft);color:var(--brand);font-weight:600}
 .topic-continue{margin-top:16px;justify-content:flex-end}
+/* V2.3.1: role select keeps a readable width; parties table becomes cards on phones */
+.role-inline{min-width:150px;width:100%}
+.role-cell{min-width:170px}
+@media(max-width:767px){
+ .parties-table table,.parties-table tbody,.parties-table tr,.parties-table td{display:block;width:100%}
+ .parties-table thead{display:none}
+ .parties-table tr{border:1px solid var(--line);border-radius:8px;margin-bottom:12px;padding:6px 0}
+ .parties-table td{border-top:0;padding:8px 14px;display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start}
+ .parties-table td:before{content:attr(data-label);font-size:11px;font-weight:700;color:var(--brand);padding-top:4px}
+ .parties-table td>*{grid-column:2}
+ .parties-table .role-cell{min-width:0}
+ .parties-table .role-inline{min-width:0;max-width:none;font-size:15px}
+ .parties-table .badge{white-space:normal}
+ .parties-table td[data-label="الإجراء"]{grid-template-columns:92px auto auto 1fr}
+ .parties-table td[data-label="الإجراء"]>*{grid-column:auto}
+}
