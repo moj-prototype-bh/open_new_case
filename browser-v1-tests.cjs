@@ -10,7 +10,7 @@ const base=process.env.PROTOTYPE_URL||'http://127.0.0.1:4173',qa=process.env.QA_
  async function fill(p){await act(p,'demo').click();await act(p,'fill-demo').click();}
  async function next(p,title){await act(p,'next').click();await expect(p.locator('#step-heading')).toHaveText(title);await expect(p.locator('#main')).not.toHaveAttribute('aria-busy','true');}
  async function startTopic(p){await act(p,'new').click();await p.locator('[data-route="initial"]').click();await fill(p);await next(p,'موضوع الدعوى والمحكمة');}
- async function startParties(p){await act(p,'new').click();await p.locator('[data-route="initial"]').click();}
+ async function startParties(p){await startTopic(p);await fill(p);await act(p,'save-topic').click();await next(p,'أطراف الدعوى');}
  async function audit(p){for(const width of [320,768,1024,1440]){await p.setViewportSize({width,height:1050});const r=await p.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);return {overflow:document.documentElement.scrollWidth>innerWidth+2,duplicates:ids.filter((id,i)=>ids.indexOf(id)!==i)};});expect(r.overflow,'overflow '+width).toBe(false);expect(r.duplicates).toEqual([]);}}
  async function run(name,fn){const p=await fresh();try{await fn(p);passed++;console.log('PASS '+name);}finally{await p.context().close();}}
  try{
@@ -33,26 +33,24 @@ const base=process.env.PROTOTYPE_URL||'http://127.0.0.1:4173',qa=process.env.QA_
    await field(p,'subEditor.name').selectOption('مطالبة مالية');await field(p,'subEditor.amount').fill('100');await act(p,'save-topic').click();await expect(p.locator('#error-summary')).toContainText('أضف الطلب الفرعي الجاري');
    await act(p,'add-subtopic').click();const order=await p.evaluate(()=>{const main=document.querySelector('[data-bind="topic.main"]'),sub=document.querySelector('.request-children'),save=document.querySelector('[data-action="save-topic"]');return !!(main.compareDocumentPosition(sub)&Node.DOCUMENT_POSITION_FOLLOWING)&&!!(sub.compareDocumentPosition(save)&Node.DOCUMENT_POSITION_FOLLOWING)});expect(order).toBe(true);
    await act(p,'save-topic').click();await expect(p.locator('#court-result')).toContainText('الصغرى المدنية');await audit(p);await p.screenshot({path:path.join(qa,'v1-topic.png'),fullPage:true});
-   await act(p,'edit-subtopic').click();await field(p,'subEditor.amount').fill('200');await act(p,'add-subtopic').click();await expect(p.locator('#court-result')).toHaveCount(0);await act(p,'save-topic').click();await next(p,'المرفقات وطريقة الجلسة');
+   await act(p,'edit-subtopic').click();await field(p,'subEditor.amount').fill('200');await act(p,'add-subtopic').click();await expect(p.locator('#court-result')).toHaveCount(0);await act(p,'save-topic').click();await next(p,'أطراف الدعوى');
   });
   await run('identity sources, stale data clearing, government selection, and save/resume',async p=>{
    await startParties(p);await expect(field(p,'partyEditor.identityType').locator('option')).toHaveCount(4);
-   await field(p,'partyEditor.identityType').selectOption('government');
-   await field(p,'partyEditor.identity').selectOption('GOV-01');await field(p,'partyEditor.role').selectOption('المدعى عليه');
-   await act(p,'add-party').click();await expect(p.locator('#field-parties')).toContainText('الجهة المعنية');
-   await expect(field(p,'partyEditor.name')).toHaveCount(0);await audit(p);
-   await act(p,'save-exit').click();await act(p,'view-file').click();
-   await expect(p.locator('#field-parties')).not.toContainText('أمانة العاصمة');
-   await act(p,'home').click();await p.reload();await act(p,'resume').click();
-   await expect(p.locator('#field-parties')).toContainText('المدعى عليه');
+   await field(p,'partyEditor.identity').fill('DEMO-ID-001');await act(p,'lookup-party').click();await expect(field(p,'partyEditor.name')).toHaveValue('طرف تجريبي أول');await expect(p.locator('#identity-result')).toContainText('الإحصاء');
+   await field(p,'partyEditor.identity').fill('UNKNOWN');await expect(field(p,'partyEditor.name')).toHaveValue('');await act(p,'lookup-party').click();await expect(p.locator('#identity-result')).toContainText('لم يعثر');
+   await field(p,'partyEditor.identityType').selectOption('company');await expect(field(p,'partyEditor.identity')).toHaveValue('');await expect(field(p,'partyEditor.gender')).toHaveCount(0);
+   await field(p,'partyEditor.identity').fill('DEMO-CR-001');await act(p,'lookup-party').click();await expect(field(p,'partyEditor.name')).toHaveValue('شركة المثال التجريبية');await expect(p.locator('#identity-result')).toContainText('السجلات التجارية');await p.screenshot({path:path.join(qa,'v1-commercial.png'),fullPage:true});
+   await field(p,'partyEditor.identityType').selectOption('government');await expect(act(p,'lookup-party')).toHaveCount(0);await field(p,'partyEditor.identity').selectOption('GOV-01');await expect(field(p,'partyEditor.name')).toHaveValue('أمانة العاصمة');
+   await field(p,'partyEditor.role').selectOption('المدعى عليه');for(const key of ['building','road','block'])await field(p,'partyEditor.address.'+key).fill('1');
+   await audit(p);await p.screenshot({path:path.join(qa,'v1-government.png'),fullPage:true});await act(p,'add-party').click();await expect(p.locator('tbody')).toContainText('هيئة حكومية');await act(p,'save-exit').click();
+   const number=await p.locator('#draft-rows tr').last().locator('td strong').first().textContent();expect(number).toMatch(/^3\d{9}$/);await p.locator('[data-action="view-file"]').click();await expect(p.locator('.case-overview').first()).toContainText(number);await expect(p.locator('#field-parties tbody')).toContainText('أمانة العاصمة');
+   await act(p,'home').click();await p.reload();await p.locator('#draft-search').fill(number);await expect(p.locator('#draft-rows tr')).toHaveCount(1);await act(p,'resume').click();await expect(p.locator('.draft-info strong')).toHaveText(number);await expect(p.locator('#field-parties tbody')).toContainText('أمانة العاصمة');
   });
-  await run('failed identity link can be retried without disclosing details',async p=>{
-   await startParties(p);await field(p,'partyEditor.identity').fill('DEMO-ID-001');await field(p,'partyEditor.role').selectOption('المدعي');
-   await act(p,'demo').click();await p.locator('#modal [data-bind="demo.identity"]').selectOption('error');await act(p,'apply-demo').click();
-   await act(p,'add-party').click();await expect(p.locator('#error-summary')).toContainText('تعذر');
-   await act(p,'demo').click();await p.locator('#modal [data-bind="demo.identity"]').selectOption('valid');await act(p,'apply-demo').click();
-   await act(p,'add-party').click();await expect(p.locator('#field-parties tbody tr')).toHaveCount(1);
-   await expect(p.locator('#field-parties')).not.toContainText('DEMO-ID-001');
+  await run('lookup service error retries without retaining a stale name',async p=>{
+   await startParties(p);await field(p,'partyEditor.identity').fill('DEMO-ID-001');await act(p,'demo').click();await p.locator('#modal [data-bind="demo.identity"]').selectOption('error');await act(p,'apply-demo').click();await act(p,'lookup-party').click();await expect(p.locator('#identity-result')).toContainText('تعذر');await expect(field(p,'partyEditor.name')).toHaveValue('');
+   await act(p,'demo').click();await p.locator('#modal [data-bind="demo.identity"]').selectOption('valid');await act(p,'apply-demo').click();await act(p,'lookup-party').click();await expect(field(p,'partyEditor.name')).toHaveValue('طرف تجريبي أول');
+   await field(p,'partyEditor.identityType').selectOption('');await expect(field(p,'partyEditor.name')).toHaveValue('');
   });
   expect(errors).toEqual([]);console.log(JSON.stringify({passed,pageErrors:errors}));
  }finally{await browser.close();}

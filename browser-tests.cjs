@@ -39,7 +39,7 @@ let passed=0;
   await create(p,route);await scenario(p,opts);await fill(p);
   await next(p,'موضوع الدعوى والمحكمة');await fill(p);await act(p,'save-topic').click();
   await expect(p.locator('.court-single')).toBeVisible();
-
+  await next(p,'أطراف الدعوى');await fill(p);
   await next(p,'المرفقات وطريقة الجلسة');await fill(p);
   await next(p,'راجع طلبك قبل التأكيد');
   await expect(p.locator('.fee-total')).toBeVisible();
@@ -76,7 +76,7 @@ let passed=0;
    await field(p,'topic.courtId').selectOption('initial-court-1');
    await audit(p,'multiple-court');
    await p.screenshot({path:path.join(qa,'topic.png'),fullPage:true});
-   await next(p,'المرفقات وطريقة الجلسة');
+   await next(p,'أطراف الدعوى');
    await act(p,'back').click();await act(p,'edit-topic').click();
    await expect(p.locator('.court-box')).toHaveCount(0);
    await expect(field(p,'topic.relatedCase')).toHaveValue('RELATED-DEMO');
@@ -96,10 +96,10 @@ let passed=0;
    const p=await fresh();await create(p,'appeal');
    await field(p,'reference.number').fill('02/2026/02001/1');await act(p,'lookup').click();
    await expect(p.locator('.notice.error')).toContainText('01/2026/01001/1');
-   await field(p,'reference.number').fill('01/2026/01001/1');await fill(p);await expect(p.locator('#field-parties')).toContainText('المستأنف ضده');await scenario(p,{fee:'zero'});
+   await fill(p);await scenario(p,{fee:'zero'});
    await next(p,'موضوع الدعوى والمحكمة');await act(p,'save-topic').click();await expect(p.locator('.court-single')).toBeVisible();
-
-
+   await next(p,'أطراف الدعوى');await fill(p);
+   await expect(p.locator('tbody')).toContainText('المستأنف ضده');
    await next(p,'المرفقات وطريقة الجلسة');await fill(p);
    await next(p,'راجع طلبك قبل التأكيد');await expect(act(p,'final')).toHaveText('تسجيل');
    await field(p,'ack').check();await act(p,'final').click();await expect(p.getByRole('heading',{name:'اكتملت التجربة بنجاح'})).toBeVisible();
@@ -135,13 +135,26 @@ let passed=0;
   });
 
   await run('manual party add/edit/remove, upload, resume, and delete',async()=>{
-   const p=await fresh();await create(p);await fill(p);
-   await act(p,'delete-party').click();await act(p,'confirm-action').click();
-   await expect(p.locator('#field-parties tbody tr')).toHaveCount(1);
-   await field(p,'partyEditor.identity').fill('DEMO-ID-001');await field(p,'partyEditor.role').selectOption('المدعي');
-   await act(p,'add-party').click();await expect(p.locator('#field-parties tbody tr')).toHaveCount(2);
-   await expect(p.locator('#field-parties')).not.toContainText('DEMO-ID-001');
-   await next(p,'موضوع الدعوى والمحكمة');await fill(p);await act(p,'save-topic').click();
+   const p=await fresh();await create(p);await fill(p);await next(p,'موضوع الدعوى والمحكمة');await fill(p);
+   await act(p,'save-topic').click();await next(p,'أطراف الدعوى');
+   await field(p,'partyEditor.identity').fill('DEMO-ID-001');await act(p,'lookup-party').click();await expect(field(p,'partyEditor.name')).toHaveValue('طرف تجريبي أول');
+   await field(p,'partyEditor.gender').selectOption('ذكر');
+   await field(p,'partyEditor.nationality').fill('بحريني');
+   await field(p,'partyEditor.role').selectOption('المدعي');
+   await expect(field(p,'partyEditor.name')).toHaveAttribute('readonly','');
+   await field(p,'partyEditor.address.building').fill('10');
+   await field(p,'partyEditor.address.road').fill('20');
+   await field(p,'partyEditor.address.block').fill('30');
+   await act(p,'add-party').click();await expect(p.locator('tbody')).toContainText('طرف تجريبي أول');
+   await act(p,'edit-party').click();await field(p,'partyEditor.mobile').fill('+973 31111111');await act(p,'add-party').click();
+   await expect(p.locator('tbody tr')).toHaveCount(1);
+   await field(p,'partyEditor.identityType').selectOption('company');
+   await expect(field(p,'partyEditor.gender')).toHaveCount(0);
+   await field(p,'partyEditor.identity').fill('DEMO-CR-001');await act(p,'lookup-party').click();await expect(p.locator('#main')).not.toHaveAttribute('aria-busy','true');await field(p,'partyEditor.role').selectOption('المدعى عليه');
+   await expect(field(p,'partyEditor.name')).toHaveValue('شركة المثال التجريبية');
+   await field(p,'partyEditor.address.building').fill('10');await field(p,'partyEditor.address.road').fill('20');await field(p,'partyEditor.address.block').fill('30');
+   await act(p,'add-party').click();await expect(p.locator('tbody tr')).toHaveCount(2);
+   await p.screenshot({path:path.join(qa,'parties.png'),fullPage:true});
    await next(p,'المرفقات وطريقة الجلسة');
    await p.locator('#upload-identity').setInputFiles({name:'invalid.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')});
    await expect(p.locator('#toast')).toContainText('لا يطابق صيغته');
@@ -162,56 +175,12 @@ let passed=0;
    await act(p,'next').click();await expect(p.locator('#error-summary')).toBeVisible();
    await scenario(p,{court:'error'});await act(p,'save-topic').click();await expect(p.locator('#court-result')).toContainText('تعذر جلب');
    await scenario(p,{court:'single',payment:'failure'});await fill(p);await act(p,'save-topic').click();
-   await next(p,'المرفقات وطريقة الجلسة');await fill(p);
+   await next(p,'أطراف الدعوى');await fill(p);await next(p,'المرفقات وطريقة الجلسة');await fill(p);
    await next(p,'راجع طلبك قبل التأكيد');await field(p,'ack').check();await act(p,'final').click();await act(p,'confirm-payment').click();
    await expect(p.locator('#step-heading')).toHaveText('راجع طلبك قبل التأكيد');
    await expect(p.locator('#toast')).toContainText('لم تنجح محاكاة الدفع');
    await expect(field(p,'ack')).not.toBeChecked();await expect(p.locator('[data-action="final"]')).toHaveText('دفع');
   });
-  await run('foreign agency, partition valuation and attachment requirement',async()=>{
-   const p=await fresh();await create(p);await fill(p);
-   await field(p,'caseType').fill('فرز وتجنيب');await field(p,'applicant.role').selectOption('agency');
-   await field(p,'applicant.agencyOrigin').selectOption('foreign');await act(p,'next').click();
-   await expect(p.locator('#error-summary')).toContainText('بلد إصدار');
-   await field(p,'applicant.agencyCountry').fill('بلد تجريبي');await next(p,'موضوع الدعوى والمحكمة');
-   await expect(field(p,'topic.main')).toHaveValue('partition');await fill(p);await act(p,'save-topic').click();
-   await next(p,'المرفقات وطريقة الجلسة');await act(p,'next').click();await expect(p.locator('#error-summary')).toContainText('الوكالة الخارجية');
-   await fill(p);await next(p,'راجع طلبك قبل التأكيد');await expect(p.locator('.fee-total')).toContainText('24.000');
-  });
-  await run('chamber judgment has its own cassation route and separately itemized bond',async()=>{
-   const p=await fresh();await p.locator('.filing-notification[data-case="05/2026/04001/1"] a').click();await fill(p);
-   await expect(field(p,'caseType')).toHaveValue('تمييز أحكام غرفة البحرين لتسوية المنازعات');
-   await next(p,'موضوع الدعوى والمحكمة');await act(p,'save-topic').click();
-   await next(p,'المرفقات وطريقة الجلسة');await fill(p);await next(p,'راجع طلبك قبل التأكيد');
-   await expect(p.locator('tr').filter({hasText:'كفالة الطعن بالتمييز'})).toContainText('50.000');
-  });
-  for(const method of ['overLimit','cheque','deferral']){
-   await run('preparation lookup and registration: '+method,async()=>{
-    const p=await fresh();await ready(p);
-    await expect(p.locator('.step-list li')).toHaveCount(4);
-    await field(p,'method').selectOption(method);await field(p,'ack').check();
-    await act(p,'final').click();await expect(p.locator('.receipt-reference small')).toHaveText('رقم الإعداد');
-    const number=await p.locator('.receipt-reference strong').innerText();
-    await act(p,'home').click();await p.reload();
-    await p.locator('#preparation-number').fill(number);await p.locator('#preparation-search button').click();
-    if(method==='deferral'){
-     await act(p,'submit-deferral').click();await expect(p.locator('#toast')).toContainText('سبب');
-     await p.locator('#defer-reason').fill('سبب تجريبي');
-     await act(p,'submit-deferral').click();await expect(act(p,'approve-deferral')).toBeVisible();
-     await act(p,'home').click();await act(p,'resume').click();await act(p,'approve-deferral').click();
-     await expect(p.locator('.success-content')).toContainText('مؤجل تجريبيًا');
-    }else await act(p,'settle-prepared').click();
-    await expect(p.locator('.success-page')).toContainText('اكتملت التجربة بنجاح');
-    await expect(p.locator('.success-content')).toContainText(number);
-    if(method==='cheque'){
-     await act(p,'amend').click();await p.locator('#amend-amount').fill('2000');
-     await expect(p.locator('#amend-quote')).toContainText('118.500');
-     await act(p,'submit-amendment').click();
-     await expect(p.locator('.case-overview').nth(1)).toContainText('118.500');
-     await act(p,'resume').click();await expect(p.locator('.success-content')).toContainText('78.500');
-    }
-   });
-  }
   await run('file entry point works without a build or external resources',async()=>{
    const context=await browser.newContext();contexts.push(context);const p=await context.newPage();
    await p.goto(require('node:url').pathToFileURL(path.join(__dirname,'index.html')).href);

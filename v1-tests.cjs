@@ -9,7 +9,7 @@ test('case numbers use the requested format without changing legacy storage keys
 });
 test('notifications combine search, type and remaining-time filters and sort nearest first',()=>{
  const demo={asOfDate:'2026-11-12'},all=D.filingNotifications(demo);
- assert.deepEqual(all.filter(x=>x.availability.allowed).map(x=>x.availability.remainingDays),[2,6,8,11,12,13]);
+ assert.deepEqual(all.filter(x=>x.availability.allowed).map(x=>x.availability.remainingDays),[2,4,5,6,7,8,12]);
  assert.equal(D.filingNotifications(demo,{route:'appeal',remaining:'3'}).length,1);
  assert.ok(D.filingNotifications(demo,{remaining:'expired'}).every(x=>x.availability.status==='expired'));
  assert.equal(D.filingNotifications(demo,{query:'NO-MATCH'}).length,0);
@@ -20,16 +20,16 @@ test('notifications combine search, type and remaining-time filters and sort nea
  assert.equal(D.filingNotifications(demo,{query:C.cases[0].number,route:'appeal',remaining:'3'}).length,1);
 });
 test('identity lookup separates sources and reports missing records and service failure',()=>{
- assert.equal(D.lookupPartyIdentity('personal','DEMO-ID-001').ref,'P-01');
- assert.equal(D.lookupPartyIdentity('company','DEMO-CR-001').ref,'C-01');
- assert.equal(D.lookupPartyIdentity('company','DEMO-ID-001').status,'missing');
- assert.equal(D.lookupPartyIdentity('personal','UNKNOWN').status,'missing');
+ assert.equal(D.lookupPartyIdentity('personal','DEMO-ID-001').data.name,'طرف تجريبي أول');
+ assert.equal(D.lookupPartyIdentity('company','DEMO-CR-001').data.name,'شركة المثال التجريبية');
+ assert.equal(D.lookupPartyIdentity('company','DEMO-ID-001').status,'manual');// V2.1: no match allows manual entry
+ assert.equal(D.lookupPartyIdentity('personal','UNKNOWN').status,'manual');
  assert.equal(D.lookupPartyIdentity('personal','DEMO-ID-001','error').status,'error');
 });
 test('government parties require an available entity and identity types are validated',()=>{
- const d=D.createDraft(),p={...D.party(),identityType:'government',identity:'BAD',name:'Unknown',role:'المدعي',address:{...D.address(),building:'1',road:'2',block:'3'}};
+ const d=D.createDraft(),p={...D.party(),identityType:'government',identity:'BAD',name:'Unknown',role:'المدعي',mobile:'+973 1',address:{...D.address(),building:'1',road:'2',block:'3'}};
  assert.ok(D.validateParty(p,d).some(e=>e.field==='partyEditor.identity'));
- const entity=C.governmentEntities[0];p.identity=entity.id;p.lookup=D.lookupPartyIdentity('government',p.identity);assert.deepEqual(D.validateParty(p,d),[]);
+ const entity=C.governmentEntities[0];p.identity=entity.id;p.name=entity.label;assert.deepEqual(D.validateParty(p,d),[]);
  p.identityType='bad';assert.ok(D.validateParty(p,d).some(e=>e.field==='partyEditor.identityType'));
 });
 
