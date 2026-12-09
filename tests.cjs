@@ -92,7 +92,7 @@ test('required subrequests depend on case type and do not block optional cases',
  const d=D.createDraft();d.caseType='مدنية';d.topic.main='civil';d.topic.saved=true;
  d.topic.courts=[{id:'one'}];d.topic.courtId='one';
  assert.ok(D.validateStep(d,1).some(e=>e.field==='subtopics'));
- d.subtopics=[{id:'s1',name:'مطالبة مالية',amount:'15.250'}];
+ d.subtopics=[{id:'s1',name:'مطالبة مالية',amount:'15.250',reason:'سبب',against:'all'}];
  assert.equal(D.validateStep(d,1).length,0);
  d.caseType='شرعية';d.subtopics=[];
  assert.equal(D.validateStep(d,1).length,0);
@@ -103,7 +103,8 @@ test('appeal availability follows the selected judgment and exact demo calendar 
  d.reference.judgment='J-02';assert.equal(D.appealAvailability(d,'2026-11-12').status,'closing');
  assert.equal(D.appealAvailability(d,'2026-11-14').status,'today');
  assert.equal(D.appealAvailability(d,'2026-11-14').allowed,true);
- assert.equal(D.appealAvailability(d,'2026-11-15').allowed,false);
+ // V2.4: late filing is allowed with a warning.
+ assert.equal(D.appealAvailability(d,'2026-11-15').allowed,true);assert.equal(D.appealAvailability(d,'2026-11-15').status,'late');
  d.reference.judgment='unknown';assert.equal(D.appealAvailability(d).allowed,false);
  d.reference.judgment='J-01';d.reference.data.judgments[0].deadline=null;
  assert.equal(D.appealAvailability(d).status,'unknown');
@@ -118,14 +119,16 @@ test('direct filing prepopulates only an eligible matching case and judgment', (
  assert.ok(d.subtopics.length);assert.equal(d.topic.relatedCase,'');
  assert.equal(d.topic.saved,false);assert.equal(d.topic.courtId,'');
  assert.throws(()=>D.createLinkedDraft('appeal','02/2026/02001/1','J-01'));
- assert.throws(()=>D.createLinkedDraft('cassation','02/2026/02001/1','J-02'));
+ assert.equal(D.createLinkedDraft('cassation','02/2026/02001/1','J-02').reference.judgment,'J-02'); // late but allowed (V2.4)
+ assert.throws(()=>D.createLinkedDraft('cassation','02/2026/02001/1','J-03'));
  assert.throws(()=>D.createLinkedDraft('initial','01/2026/01001/1','J-01'));
  assert.throws(()=>D.createLinkedDraft('appeal','01/2026/01001/1','BAD'));
 });
-test('an expired draft cannot bypass eligibility at final submission', () => {
+test('V2.4: a late appeal stays allowed and carries a warning', () => {
  const d=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');
  d.demo.asOfDate='2026-11-21';
- assert.ok(D.validateFinal(d).some(e=>e.field==='reference.judgment'&&e.message.includes('انتهت')));
+ const a=D.appealAvailability(d);assert.equal(a.allowed,true);assert.equal(a.late,true);assert.match(a.reason,/انتهت/);
+ assert.ok(!D.validateFinal(d).some(e=>e.field==='reference.judgment'));
 });
 test('filing links require a supported route and complete case and judgment identifiers', () => {
  assert.deepEqual(D.parseFilingLink('#file?route=appeal&case=01/2026/01001/1&judgment=J-01'),{route:'appeal',number:'01/2026/01001/1',judgment:'J-01'});

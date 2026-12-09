@@ -1,0 +1,120 @@
+'use strict';
+// V2.4 requirements («تعديلات رفع الدعاوى» + home screen / validity / design request).
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const C=require('./data.js');
+const D=require('./logic.js');
+const DAY=86400000;
+function initialDraft(){
+ const d=D.createDraft('initial');
+ Object.assign(d.applicant,{mobile:'33334444',email:'a@b.co',confirmEmail:'a@b.co'});
+ d.caseType='مدنية';
+ d.parties.push(D.linkedParty('company','DEMO-CR-001',{role:'المدعى عليه',mobile:'17000001'}));
+ return d;
+}
+test('names linked to a source entity show only the first two names',()=>{
+ assert.equal(D.maskName('أحمد خليل إبراهيم الحسن'),'أحمد خليل **** ****');
+ assert.equal(D.maskName('شركة'),'شركة');
+ const p=D.linkedParty('personal','DEMO-ID-001');assert.equal(D.displayName(p),'أحمد خليل **** ****');
+ const d=D.createDraft();assert.equal(D.displayName(d.parties[0]),d.parties[0].name);// the applicant sees his own name
+});
+test('gender and nationality are hidden for Bahraini linked records and required otherwise',()=>{
+ const d=initialDraft();
+ const bh={...D.linkedParty('personal','DEMO-ID-001'),gender:'',nationality:'بحريني',role:'المدعى عليه',mobile:'36000000'};
+ assert.equal(D.isBahrainiLinked(bh),true);assert.deepEqual(D.validateParty(bh,d),[]);
+ const ind={...D.linkedParty('personal','DEMO-ID-003'),gender:'',role:'المدعى عليه',mobile:'36000000'};
+ assert.equal(D.isBahrainiLinked(ind),false);assert.ok(D.validateParty(ind,d).some(e=>e.field==='partyEditor.gender'));
+ const pass={...D.party(),identityType:'passport',identity:'P123',name:'x',role:'المدعى عليه',email:'x@y.co'};
+ assert.ok(D.validateParty(pass,d).some(e=>e.field==='partyEditor.nationality'));
+ assert.equal(D.lookupPartyIdentity('passport','P123').status,'manual');
+ const org={...D.party(),identityType:'owners',identity:'OW-1',name:'اتحاد ملاك',role:'المدعى عليه',email:'x@y.co'};assert.deepEqual(D.validateParty(org,d),[]);
+});
+test('phone numbers are Bahraini and the applicant cannot be added as a defendant',()=>{
+ const d=initialDraft();
+ for(const ok of ['33334444','+973 3333 4444','17001122','66001122'])assert.ok(D.bhPhone(ok),ok);
+ for(const bad of ['3333444','+966501234567','12'])assert.ok(!D.bhPhone(bad),bad);
+ d.applicant.mobile='0501234567';assert.ok(D.validateStep(d,0).some(e=>e.field==='applicant.mobile'));
+ const self={...D.party(),identity:'DEMO-USER-01',name:'x',gender:'ذكر',nationality:'بحريني',role:'المدعى عليه',email:'x@y.co'};
+ assert.ok(D.validateParty(self,d).some(e=>e.message.includes('لا يمكن إضافته خصمًا')));
+});
+test('POA checks: cancelled, suspended lawyer, cassation admission; principals become claimant parties',()=>{
+ assert.equal(D.lookupAgency('DEMO-POA-009').status,'invalid');
+ assert.match(D.lookupAgency('DEMO-POA-008').message,/غير نشط/);
+ assert.equal(D.lookupAgency('DEMO-POA-002','appeal').status,'verified');
+ assert.match(D.lookupAgency('DEMO-POA-002','cassation').message,/مجازًا أمام محكمة التمييز/);
+ const d=initialDraft();d.applicant.role='agency';D.ensureApplicantParty(d);
+ assert.ok(!d.parties.some(p=>p.isApplicant));// the agent is not a party
+ d.applicant.agency='DEMO-POA-001';d.applicant.agencyCheck=D.lookupAgency('DEMO-POA-001');
+ D.setPrincipals(d,['DEMO-ID-001','DEMO-CR-001']);
+ assert.equal(d.parties.filter(p=>p.principal&&p.role==='المدعي').length,2);
+ D.setPrincipals(d,['DEMO-ID-001']);assert.equal(d.parties.filter(p=>p.principal).length,1);
+});
+test('direct filings need no case number, use a fixed fee and the configured court',()=>{
+ const d=D.createDraft('appeal');d.direct='pdp';
+ assert.deepEqual(D.caseTypeOptions(d),['الطعن على قرار هيئة حماية البيانات الشخصية']);
+ assert.equal(D.appealAvailability(d).allowed,true);
+ assert.equal(D.courtsFor(d)[0].name,'المحكمة الكبرى المدنية');
+ const reqs=D.defaultChallengeRequests(d);assert.equal(reqs[0].name,'إلغاء الحكم');
+ d.subtopics=reqs;assert.equal(D.baseFee(d).fils,C.directFee.fils);
+ assert.equal(C.directFilings.filter(x=>x.route==='appeal').length,7);
+ const b=D.createDraft('cassation');b.direct='bcdr-direct';assert.ok(D.validateStep(b,0).some(e=>e.field==='direct'));
+});
+test('challenge requests are limited; the default request carries the judged amount; appeal court follows the issuing court',()=>{
+ const a=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');
+ assert.deepEqual(D.subOptions(a).map(x=>x.name),['إلغاء الحكم','تعديل الحكم']);
+ assert.equal(a.subtopics[0].amount,'1450.000');
+ assert.equal(D.courtsFor(a)[0].name,'المحكمة الكبرى المدنية بصفتها الاستئنافية');assert.equal(D.courtsFor(a)[0].auto,true);
+ const c=D.createLinkedDraft('cassation','02/2026/02001/1','J-01');
+ assert.deepEqual(D.subOptions(c).map(x=>x.name),['نقض الحكم والإحالة','إلغاء الحكم']);
+ const e=D.createLinkedDraft('appeal','05/2026/05001/1','E-01');assert.equal(e.subtopics[0].name,'استئناف قرار قاضي التنفيذ');
+ assert.equal(D.subFee(e,e.subtopics[0]).fils,22000);
+});
+test('late appeals are allowed with a warning',()=>{
+ const d=D.createLinkedDraft('appeal','01/2026/01001/1','J-02');d.demo.asOfDate='2026-11-20';
+ const a=D.appealAvailability(d);assert.equal(a.allowed,true);assert.equal(a.late,true);assert.match(a.reason,/6 يومًا/);
+});
+test('BCDR cassation: fixed fee plus bail of 1% of the judged amount, paid together',()=>{
+ const d=D.createLinkedDraft('cassation','06/2026/06001/1','B-01');d.caseType=D.caseTypeOptions(d)[0];
+ const f=D.feesFor(d),bail=f.items.find(i=>i.kind==='bail');
+ assert.equal(bail.fils,200000);assert.ok(f.items.some(i=>i.fils===C.feeRules.bcdr.fils));
+ assert.match(bail.note,/تُسدد مع رسم الطعن في عملية واحدة/);
+});
+test('each request needs a reason, its own inputs and a valid opponent; repeats are allowed',()=>{
+ const d=initialDraft();d.topic.main='civil';
+ const s={...D.subEditor(),name:'مطالبة مالية',amount:'100'};
+ assert.match(D.subError(d,s),/سبب/);s.reason='سبب';assert.equal(D.subError(d,s),'');
+ s.against='nope';assert.match(D.subError(d,s),/الخصم/);s.against=d.parties[1].id;assert.equal(D.subError(d,s),'');
+ d.topic.main='partition';assert.match(D.subError(d,{...D.subEditor(),name:'فرز وتجنيب العقار الشائع',reason:'x'}),/التثمين الأول/);
+ d.topic.main='civil';d.subtopics=[{...s,id:'1'},{...s,id:'2'}];d.topic.saved=true;d.topic.courts=[{id:'c'}];d.topic.courtId='c';
+ assert.deepEqual(D.validateStep(d,1),[]);
+});
+test('topics follow the case sub-type; the main classification is derived',()=>{
+ const d=initialDraft();d.caseType='دعاوى الإيجارات';assert.deepEqual(D.topicOptions(d).map(t=>t.id),['eviction']);
+ d.caseType='مدنية';assert.ok(D.topicOptions(d).some(t=>t.id==='civil'));
+ assert.equal(C.caseTypeTree.find(g=>g.subs.includes('دعاوى التحكيم')).main,'تجاري');
+});
+test('valuation documents are required for partition and ownership requests; other POAs need their document',()=>{
+ const d=initialDraft();d.topic.main='ownership';d.subtopics=[{name:'إثبات ملكية العقار',inputs:{val1:'1',val2:'2'}}];
+ assert.ok(['valuation1','valuation2'].every(id=>D.docsFor(d).some(x=>x.id===id&&x.required)));
+ d.topic.main='civil';d.subtopics=[{name:'مطالبة مالية',amount:'1'}];assert.ok(!D.docsFor(d).some(x=>x.id.startsWith('valuation')));
+ d.applicant.role='agency';d.applicant.agencyKind='foreign';assert.ok(D.docsFor(d).some(x=>x.id==='foreign-agency'&&x.required));
+});
+test('validity: drafts 7 days (15 with exemption), preparation numbers 10 days, then automatic cancellation',()=>{
+ const d=initialDraft(),t0=Date.parse(d.createdAt);
+ assert.equal(D.validity(d,t0).days,7);d.exemption=true;assert.equal(D.validity(d,t0).days,15);d.exemption=false;
+ assert.equal(D.validity(d,t0+3*DAY).remainingDays,4);
+ assert.equal(D.expireStale(d,t0+6*DAY),false);assert.equal(D.expireStale(d,t0+7*DAY+1),true);assert.equal(d.status,'cancelled');
+ const p=initialDraft();p.subtopics=[{name:'مطالبة مالية',amount:'100'}];p.fee=D.feesFor(p);D.issuePreparation(p);
+ const t1=Date.parse(p.preparation.issuedAt);assert.equal(D.validity(p,t1).days,C.validity.incompleteDays);
+ assert.equal(D.expireStale(p,t1+9*DAY),false);assert.equal(D.expireStale(p,t1+10*DAY+1),true);assert.match(p.cancelReason,/رقم الإعداد/);
+ const r=initialDraft();D.completeRegistration(r);assert.equal(D.validity(r),null);assert.equal(D.expireStale(r,Date.now()+99*DAY),false);
+});
+test('the statement of claim is generated from the filing',()=>{
+ const d=initialDraft();d.topic.main='civil';d.subtopics=[{...D.subEditor(),id:'1',name:'مطالبة مالية',amount:'1200',reason:'دين ثابت'}];
+ d.topic.courts=[{id:'c',name:'الصغرى المدنية'}];d.topic.courtId='c';
+ const s=D.statementData(d);
+ assert.equal(s.title,'لائحة دعوى');assert.equal(s.court,'الصغرى المدنية');
+ assert.equal(s.claimants.length,1);assert.equal(s.defendants[0].name,'شركة المثال التجريبية');
+ assert.equal(s.requests[0].reason,'دين ثابت');assert.equal(s.total,'1,200.000');
+ const a=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');assert.equal(D.statementData(a).title,'صحيفة استئناف');
+});

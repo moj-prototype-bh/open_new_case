@@ -11,7 +11,7 @@ test('appeal types are limited to the selected initial case and require an expli
  assert.equal(d.reference.data.original,d.reference.number);
  assert.equal(d.reference.data.jurisdiction,'مدني');
  assert.equal(d.topic.main,'civil');
- assert.equal(d.subtopics[0].amount,'1200.000');
+ assert.equal(d.subtopics[0].name,'إلغاء الحكم');assert.equal(d.subtopics[0].amount,'1450.000'); // V2.4: default request carries the judged amount
  d.caseType='استئناف تجاري';
  assert.ok(D.validateStep(d,0).some(e=>e.field==='caseType'));
  d.caseType='استئناف مدني';

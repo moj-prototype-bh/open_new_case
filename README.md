@@ -119,6 +119,8 @@ python -m http.server 4173
 | tests.cjs | اختبارات المنطق دون تبعيات |
 | browser-tests.cjs | اختبارات الرحلات الأصلية في متصفح معزول |
 | browser-filing-tests.cjs | اختبارات الإشعارات والمدد والدخول المباشر والطلبات الفرعية |
+| v24-tests.cjs / browser-v24-tests.cjs | اختبارات متطلبات V2.4 (المنطق والمتصفح) |
+| fonts/ | خط IBM Plex Sans Arabic (رخصة OFL) |
 | v1-tests.cjs | اختبارات الترقيم والتصفية ومصادر الهوية والتوافق القديم |
 | browser-v1-tests.cjs | اختبارات ملاحظات V1 في المتصفح |
 | V1-CHANGES.md | مطابقة الملاحظات وحالة البنود التي تحتاج مرجعًا إضافيًا |
@@ -133,13 +135,15 @@ python -m http.server 4173
 Node.js 20 أو أحدث:
 
 ```text
-node --test tests.cjs v1-tests.cjs mapping-tests.cjs v2-tests.cjs
+node --test tests.cjs v1-tests.cjs mapping-tests.cjs v2-tests.cjs v24-tests.cjs
 ```
 
 اختبارات المتصفح اختيارية للتطوير فقط. استخدمت Playwright 1.62.1 ومتصفح Edge:
 
 ```text
 npm install --no-save playwright@1.62.1
+node browser-v24-tests.cjs   # رحلات V2.4 الحالية (تعمل مباشرة على index.html)
+# اختبارات الإصدارات السابقة (تفترض الشاشة الرئيسية والقواعد القديمة):
 node browser-tests.cjs
 node browser-filing-tests.cjs
 node browser-v1-tests.cjs
