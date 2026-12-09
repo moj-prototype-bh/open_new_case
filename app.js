@@ -84,9 +84,9 @@ function boundChange(el,refresh=false){
  setPath(d,path,value);
  if(path==='partyEditor.identityType')d.partyEditor={...D.party(),id:d.partyEditor.id,role:d.partyEditor.role,identityType:value};
  if(path==='partyEditor.identity'){
-  const p=d.partyEditor,wasLinked=p.lookup?.status==='verified';p.lookup={status:'idle'};if(p.identityType==='government')p.name='';
-  if(wasLinked&&p.identityType!=='government'){for(const k of ['name','gender','nationality']){p[k]='';const f=document.getElementById(U.fieldId('partyEditor.'+k));if(f){f.value='';f.readOnly=false;}}}
-  if(p.identityType==='government'){const entity=C.governmentEntities.find(g=>g.id===value);p.name=entity?.label||'';}
+  const p=d.partyEditor,wasLinked=p.lookup?.status==='verified',listed=D.isListed(p.identityType);p.lookup={status:'idle'};if(listed)p.name='';
+  if(wasLinked&&!listed){for(const k of ['name','gender','nationality']){p[k]='';const f=document.getElementById(U.fieldId('partyEditor.'+k));if(f){f.value='';f.readOnly=false;const h=document.getElementById(f.id+'-value');if(h)h.value='';}}}
+  if(listed){const entity=D.identityList(p.identityType).find(g=>g.id===value);p.name=entity?.label||'';}
   document.getElementById('identity-result')?.replaceChildren();
  }
  if(path==='applicant.agency'){d.applicant.agencyCheck={status:'idle'};D.setPrincipals(d,[]);document.getElementById('agency-result')?.replaceChildren();}
@@ -125,6 +125,37 @@ document.addEventListener('change',event=>{
   // Text fields have already updated on input; refresh conditional address controls on radio change.
  }
 });
+// V2.4.5: searchable list (combobox). The hidden <select data-bind> holds the value; the text box only
+// filters the list, so nothing outside the list can be entered.
+const normSearch=v=>D.normalizeDigits(String(v||'')).toLowerCase().replace(/[ً-ْـ]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim();
+function comboParts(el){const box=el.closest('[data-combo]');return box&&{box,input:box.querySelector('.combo-input'),list:box.querySelector('.combo-list'),select:box.querySelector('select'),empty:box.querySelector('.combo-empty')};}
+function comboOpen(c,open){c.list.hidden=!open;c.input.setAttribute('aria-expanded',String(open));if(!open){c.list.querySelector('.active')?.classList.remove('active');c.input.removeAttribute('aria-activedescendant');}}
+function comboFilter(c,query){
+ const q=normSearch(query);let shown=0;
+ for(const li of c.list.querySelectorAll('[data-combo-value]')){const hit=!q||normSearch(li.dataset.search).includes(q);li.hidden=!hit;if(hit)shown++;li.classList.remove('active');}
+ c.empty.hidden=shown>0;
+}
+function comboReset(c){const opt=c.select.selectedOptions[0];c.input.value=opt&&opt.value?opt.dataset.text||opt.textContent:'';}
+function comboPick(c,value){
+ c.select.value=value;comboReset(c);comboOpen(c,false);
+ c.select.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function comboMove(c,step){
+ const items=[...c.list.querySelectorAll('[data-combo-value]:not([hidden])')];if(!items.length)return;
+ const cur=items.findIndex(li=>li.classList.contains('active'));items[cur]?.classList.remove('active');
+ const next=items[(cur+step+items.length)%items.length];next.classList.add('active');c.input.setAttribute('aria-activedescendant',next.id);next.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('input',event=>{const c=event.target.classList?.contains('combo-input')&&comboParts(event.target);if(!c)return;comboFilter(c,c.input.value);comboOpen(c,true);});
+document.addEventListener('focusin',event=>{const c=event.target.classList?.contains('combo-input')&&comboParts(event.target);if(!c)return;comboFilter(c,'');comboOpen(c,true);event.target.select?.();});
+document.addEventListener('focusout',event=>{const c=event.target.classList?.contains('combo-input')&&comboParts(event.target);if(!c)return;setTimeout(()=>{if(!c.box.contains(document.activeElement)){comboReset(c);comboOpen(c,false);}},150);});
+document.addEventListener('keydown',event=>{
+ const c=event.target.classList?.contains('combo-input')&&comboParts(event.target);if(!c)return;
+ if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if(c.list.hidden){comboFilter(c,c.input.value);comboOpen(c,true);}comboMove(c,event.key==='ArrowDown'?1:-1);}
+ else if(event.key==='Enter'){const active=c.list.querySelector('.active:not([hidden])')||(c.list.querySelectorAll('[data-combo-value]:not([hidden])').length===1?c.list.querySelector('[data-combo-value]:not([hidden])'):null);if(active){event.preventDefault();comboPick(c,active.dataset.comboValue);}}
+ else if(event.key==='Escape'&&!c.list.hidden){event.preventDefault();event.stopPropagation();comboReset(c);comboOpen(c,false);}
+},true);
+document.addEventListener('mousedown',event=>{const li=event.target.closest?.('[data-combo-value]');if(li)event.preventDefault();});
+document.addEventListener('click',event=>{const li=event.target.closest?.('[data-combo-value]');if(!li)return;const c=comboParts(li);if(c)comboPick(c,li.dataset.comboValue);});
 function filterNotifications(){
 if(!document.getElementById('filing-search'))return;
  state.filingFilters={query:document.getElementById('filing-search').value,route:document.getElementById('filing-route').value,remaining:document.getElementById('filing-remaining').value};
@@ -223,13 +254,13 @@ async function lookupParty(){
 // The DOM is patched in place so a click on «إضافة الطرف» right after typing is not lost to a re-render.
 function autoLookupParty(){
  const d=state.draft;if(!d||state.busy)return;const p=d.partyEditor;
- if(p.identityType==='government'||!p.identity.trim()){p.lookup={status:'idle'};return;}
+ if(D.isListed(p.identityType)||!p.identity.trim()){p.lookup={status:'idle'};return;}
  const id=D.normalizeDigits(p.identity).toUpperCase();
  if(p.lookup?.identity===id&&p.lookup.status!=='idle')return;
  p.lookup=D.lookupPartyIdentity(p.identityType,id,d.demo.identity||'valid');p.identity=id;
  if(p.lookup.status==='verified')Object.assign(p,{name:p.lookup.data.name||'',gender:p.lookup.data.gender||'',nationality:p.lookup.data.nationality||''});
  changed();
- const set=(k,v)=>{const f=document.getElementById(U.fieldId('partyEditor.'+k));if(f){f.value=v;if(k==='name')f.readOnly=p.lookup.status==='verified'&&!!v;}};
+ const set=(k,v)=>{const f=document.getElementById(U.fieldId('partyEditor.'+k));if(f){f.value=v;const h=document.getElementById(f.id+'-value');if(h)h.value=v;if(k==='name')f.readOnly=p.lookup.status==='verified'&&!!v;}};
  set('identity',p.identity);if(p.lookup.status==='verified'){for(const k of ['gender','nationality'])set(k,p[k]);set('name',p.identityType==='personal'?D.maskName(p.name):p.name);}
  const hide=!D.isIndividual(p)||D.isBahrainiLinked(p);for(const id of ['gn-gender','gn-nationality']){const w=document.getElementById(id);if(w)w.hidden=hide;}
  const box=document.getElementById('identity-result');
@@ -296,8 +327,8 @@ async function submitAmend(){
 function openPartyModal(errorList=[]){state.partyModal=true;state.partyErrors=errorList;if(modal.open)document.getElementById('modal-content').innerHTML=U.partyModal(state.draft,errorList);else openDialog(U.partyModal(state.draft,errorList));}
 modal.addEventListener('close',()=>{document.getElementById('modal-content').replaceChildren();if(state.partyModal){state.partyModal=false;state.partyErrors=[];if(state.draft)state.draft.partyEditor=D.party();}});
 function addParty(){
- const d=state.draft;if(d.partyEditor.identityType!=='government'&&d.partyEditor.lookup?.status==='idle')autoLookupParty();d.partyEditor.identity=D.normalizeDigits(d.partyEditor.identity).toUpperCase().replace(/^GOV/,'GOV');
- if(d.partyEditor.identityType==='government')d.partyEditor.identity=C.governmentEntities.find(g=>g.id.toUpperCase()===d.partyEditor.identity)?.id||d.partyEditor.identity;
+ const d=state.draft,listed=D.isListed(d.partyEditor.identityType);if(!listed&&d.partyEditor.lookup?.status==='idle')autoLookupParty();d.partyEditor.identity=D.normalizeDigits(d.partyEditor.identity).toUpperCase();
+ if(listed)d.partyEditor.identity=D.identityList(d.partyEditor.identityType).find(g=>g.id.toUpperCase()===d.partyEditor.identity)?.id||d.partyEditor.identity;
  const errors=D.validateParty(d.partyEditor,d);
  if(errors.length){openPartyModal(errors);document.querySelector('#modal .error-summary')?.focus();return;}
  const item=structuredClone(d.partyEditor);item.id=item.id||D.uid('PARTY');

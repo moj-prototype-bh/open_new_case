@@ -36,6 +36,17 @@ function select(label,path,value,options,required=false,full=false,disabled=fals
  const id=fieldId(path),err=errors.find(e=>e.field===path);
  return '<div class="field '+(full?'full':'')+'"><label for="'+id+'">'+label+(required?'<span class="req" aria-hidden="true">*</span>':'')+'</label><select id="'+id+'" data-bind="'+path+'" '+(disabled?'disabled ':'')+(required?'aria-required="true" ':'')+(err?'class="invalid" aria-invalid="true" aria-describedby="error-'+id+'"':'')+'><option value="">اختر من القائمة</option>'+options.map(x=>{const v=typeof x==='string'?x:x.id,l=typeof x==='string'?x:x.label;return '<option value="'+esc(v)+'" '+(v===value?'selected':'')+'>'+esc(l)+'</option>';}).join('')+'</select>'+(err?'<p class="field-error" id="error-'+id+'">'+esc(err.message)+'</p>':'')+'</div>';
 }
+// V2.4.5: searchable list. A hidden <select data-bind> keeps the value; the text box only searches.
+function combo(label,path,value,options,{required=false,full=false,placeholder='ابحث بالاسم أو الرقم',showId=false,help=''}={}){
+ const id=fieldId(path),err=errors.find(e=>e.field===path);
+ const items=options.map(x=>{const v=typeof x==='string'?x:x.id,l=typeof x==='string'?x:x.label;return {v,l,text:showId?l+' — '+v:l};});
+ const current=items.find(x=>x.v===value);
+ return '<div class="field combo '+(full?'full':'')+'" data-combo><label for="'+id+'">'+label+(required?'<span class="req" aria-hidden="true">*</span>':'')+'</label>'+
+ '<select id="'+id+'-value" data-bind="'+path+'" hidden tabindex="-1" aria-hidden="true"><option value=""></option>'+items.map(x=>'<option value="'+esc(x.v)+'" data-text="'+esc(x.text)+'" '+(x.v===value?'selected':'')+'>'+esc(x.text)+'</option>').join('')+'</select>'+
+ '<div class="combo-box">'+icon('search')+'<input id="'+id+'" class="combo-input'+(err?' invalid':'')+'" type="text" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+id+'-list" value="'+esc(current?.text||'')+'" placeholder="'+esc(placeholder)+'" autocomplete="off" '+(required?'aria-required="true" ':'')+(err?'aria-invalid="true" aria-describedby="error-'+id+'"':'')+'></div>'+
+ '<ul id="'+id+'-list" class="combo-list" role="listbox" hidden>'+items.map((x,i)=>'<li id="'+id+'-opt-'+i+'" role="option" data-combo-value="'+esc(x.v)+'" data-search="'+esc(x.l+' '+x.v)+'" aria-selected="'+(x.v===value)+'">'+esc(x.l)+(showId?'<bdi>'+esc(x.v)+'</bdi>':'')+'</li>').join('')+'<li class="combo-empty" hidden>لا توجد نتائج مطابقة</li></ul>'+
+ (help?'<small>'+help+'</small>':'')+(err?'<p class="field-error" id="error-'+id+'">'+esc(err.message)+'</p>':'')+'</div>';
+}
 function radio(label,path,value,options,required=false){
  return '<fieldset class="radio-group full" id="'+fieldId(path)+'"><legend class="field-label">'+label+(required?'<span class="req">*</span>':'')+'</legend>'+options.map(x=>'<label class="radio-option"><input type="radio" name="'+path+'" data-bind="'+path+'" value="'+x.id+'" '+(value===x.id?'checked':'')+'>'+x.label+'</label>').join('')+'</fieldset>';
 }
@@ -151,7 +162,7 @@ function applicant(d){
  '<section class="form-section"><h3 class="subheading">بيانات مقدم الطلب</h3><div class="identity-card"><div class="avatar">'+icon('user')+'</div><div><strong>'+esc(a.name)+'</strong><span>الرقم الشخصي: <bdi>'+esc(a.personalId)+'</bdi> · الدخول بالمفتاح الإلكتروني</span></div><span class="badge green">'+icon('check')+' موثق</span></div><div class="form-grid">'+
  select('صفة مقدم الطلب','applicant.role',a.role,C.applicantRoles,true,true)+
  (a.role==='agency'?agencyFields(a,d):'')+
- (a.role==='government'?select('الجهة الحكومية','applicant.government',a.government,C.governments,true,true):'')+
+ (a.role==='government'?combo('الجهة الحكومية','applicant.government',a.government,C.governments,{required:true,full:true,placeholder:'ابحث عن الجهة الحكومية'}):'')+
  (a.role==='lawfirm'?'<div class="full">'+notice('ممثل مكتب المحاماة لا يُعد طرفًا في الدعوى؛ أضف الأطراف في الجدول أدناه.')+'</div>':'')+
  input('رقم الهاتف النقال','applicant.mobile',a.mobile,{type:'tel',ltr:true,placeholder:'3XXXXXXX',help:'رقم بحريني من 8 أرقام. الهاتف أو البريد الإلكتروني: أحدهما إلزامي.'})+
  '<div></div>'+input('البريد الإلكتروني','applicant.email',a.email,{type:'email',ltr:true,placeholder:'name@example.com'})+
@@ -215,6 +226,7 @@ function partyStatus(p){
  if(p.isApplicant)return '<span class="badge green">'+icon('check')+' مقدم الطلب</span>';
  if(p.principal)return '<span class="badge green">'+icon('check')+' موكل من الوكالة</span>';
  if(p.identityType==='government')return '<span class="badge green">جهة حكومية</span>';
+ if(D.isListed(p.identityType))return '<span class="badge green">'+icon('check')+' من القائمة المعتمدة</span>';
  return p.lookup?.status==='verified'?'<span class="badge green">'+icon('check')+' مرتبط بـ'+esc(p.lookup.source)+'</span>':'<span class="badge amber">إدخال يدوي</span>';
 }
 function partyTable(d,editable=true){
@@ -238,15 +250,16 @@ function parties(d){
 // V2.4.3: the party form opens in a popup.
 function partyModal(d,errorList=[]){
  errors=errorList;
- const p=d.partyEditor,government=p.identityType==='government',individual=D.isIndividual(p),lookup=p.lookup||{status:'idle'},linked=lookup.status==='verified';
- const identity=government?select('الهيئة الحكومية','partyEditor.identity',p.identity,C.governmentEntities,true):input(identityLabels[p.identityType]||'رقم الهوية','partyEditor.identity',p.identity,{required:true,ltr:true,help:p.identityType==='personal'?'تُسترجع البيانات تلقائيًا من الإحصاء عند إدخال الرقم. للتجربة: <bdi>DEMO-ID-001</bdi> بحريني · <bdi>DEMO-ID-003</bdi> غير بحريني':p.identityType==='company'?'تُسترجع البيانات تلقائيًا من السجلات التجارية. للتجربة: <bdi>DEMO-CR-001</bdi>':''});
+ const p=d.partyEditor,list=D.identityList(p.identityType),government=!!list,individual=D.isIndividual(p),lookup=p.lookup||{status:'idle'},linked=lookup.status==='verified';
+ const listLabel={government:'الهيئة الحكومية',owners:'اتحاد الملاك',institution:'المؤسسة / الجمعية'}[p.identityType];
+ const identity=list?combo(listLabel+' (الرقم والاسم)','partyEditor.identity',p.identity,list,{required:true,full:true,showId:true,help:'ابحث بالاسم أو الرقم واختر من القائمة؛ لا يُقبل الإدخال من خارجها.'}):input(identityLabels[p.identityType]||'رقم الهوية','partyEditor.identity',p.identity,{required:true,ltr:true,help:p.identityType==='personal'?'تُسترجع البيانات تلقائيًا من الإحصاء عند إدخال الرقم. للتجربة: <bdi>DEMO-ID-001</bdi> بحريني · <bdi>DEMO-ID-003</bdi> غير بحريني':p.identityType==='company'?'تُسترجع البيانات تلقائيًا من السجلات التجارية. للتجربة: <bdi>DEMO-CR-001</bdi>':''});
  const tone=linked?'success':lookup.status==='error'?'error':'info',hideGN=!individual||D.isBahrainiLinked(p);
  const nameValue=linked&&p.identityType==='personal'?D.maskName(p.name):p.name;
  return modal(p.id?'تعديل الطرف':'إضافة طرف',errorSummary(errorList)+'<div class="form-grid" id="party-form">'+
  select('نوع الهوية','partyEditor.identityType',p.identityType,C.identityTypes,true)+identity+
  (!government?'<div class="full" id="identity-result" aria-live="polite">'+(lookup.message?notice(esc(lookup.message),tone):'')+'</div>':'')+
- input(individual?'اسم الطرف':government?'اسم الهيئة الحكومية':'الاسم','partyEditor.name',nameValue,{required:true,readonly:government||(linked&&!!p.name),full:!individual,help:linked&&p.identityType==='personal'?'يظهر الاسم الأول والثاني فقط حفاظًا على الخصوصية.':''})+
- (individual?'<div class="gn-field" id="gn-gender"'+(hideGN?' hidden':'')+'>'+select('الجنس','partyEditor.gender',p.gender,['ذكر','أنثى'],true)+'</div><div class="gn-field" id="gn-nationality"'+(hideGN?' hidden':'')+'>'+select('الجنسية','partyEditor.nationality',p.nationality,C.nationalities,true)+'</div>':'')+
+ input(individual?'اسم الطرف':government?'اسم '+listLabel:'الاسم','partyEditor.name',nameValue,{required:true,readonly:government||(linked&&!!p.name),full:!individual,help:government?'يُعبأ تلقائيًا من القائمة.':linked&&p.identityType==='personal'?'يظهر الاسم الأول والثاني فقط حفاظًا على الخصوصية.':''})+
+ (individual?'<div class="gn-field" id="gn-gender"'+(hideGN?' hidden':'')+'>'+select('الجنس','partyEditor.gender',p.gender,['ذكر','أنثى'],true)+'</div><div class="gn-field" id="gn-nationality"'+(hideGN?' hidden':'')+'>'+combo('الجنسية','partyEditor.nationality',p.nationality,C.nationalities,{required:true,placeholder:'ابحث عن الجنسية'})+'</div>':'')+
  select('صفة الطرف','partyEditor.role',p.role,C.routes[d.route].roles,true)+
  input('رقم الهاتف النقال','partyEditor.mobile',p.mobile,{type:'tel',ltr:true,placeholder:'3XXXXXXX',help:'الهاتف أو البريد الإلكتروني: أحدهما إلزامي. الهاتف بحريني من 8 أرقام.'})+input('البريد الإلكتروني','partyEditor.email',p.email,{type:'email',ltr:true,placeholder:'name@example.com'})+'</div>',btn('إلغاء','cancel-party','secondary')+btn(p.id?'حفظ تعديل الطرف':'إضافة الطرف','add-party','primary','plus'));
 }

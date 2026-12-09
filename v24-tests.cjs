@@ -27,7 +27,7 @@ test('gender and nationality are hidden for Bahraini linked records and required
  const pass={...D.party(),identityType:'passport',identity:'P123',name:'x',role:'المدعى عليه',email:'x@y.co'};
  assert.ok(D.validateParty(pass,d).some(e=>e.field==='partyEditor.nationality'));
  assert.equal(D.lookupPartyIdentity('passport','P123').status,'manual');
- const org={...D.party(),identityType:'owners',identity:'OW-1',name:'اتحاد ملاك',role:'المدعى عليه',email:'x@y.co'};assert.deepEqual(D.validateParty(org,d),[]);
+ const org={...D.party(),identityType:'owners',identity:'OWN-1001',name:'اتحاد ملاك برج الياسمين',role:'المدعى عليه',email:'x@y.co'};assert.deepEqual(D.validateParty(org,d),[]);
 });
 test('phone numbers are Bahraini and the applicant cannot be added as a defendant',()=>{
  const d=initialDraft();
@@ -136,4 +136,16 @@ test('V2.4.4: remote hearing fee; exemption OR deferral saves a locked draft unt
  D.decideFeeRequest(d,true);assert.equal(d.status,'registered');assert.equal(d.payment.status,'deferred');
  const e=initialDraft();e.subtopics=[{name:'مطالبة مالية',amount:'1000'}];e.fee=D.feesFor(e);e.feeRequest='exemption';D.submitFeeRequest(e);
  D.decideFeeRequest(e,false);assert.equal(D.isLocked(e),false);assert.equal(e.feeRequest,'');assert.equal(D.finalAction(e.fee,e),'pay');
+});
+// V2.4.5: owners' associations, institutions and government bodies come from a list only.
+test('listed identity types accept only a record from their list (ID and matching name)',()=>{
+ const d=initialDraft();
+ for(const [type,key] of Object.entries(C.listedIdentityTypes)){
+  assert.ok(D.isListed(type));assert.ok(C[key].length>=4,key+' has demo records');
+  const rec=C[key][0],ok={...D.party(),identityType:type,identity:rec.id,name:rec.label,role:'المدعى عليه',mobile:'33334444'};
+  assert.deepEqual(D.validateParty(ok,d),[]);
+  assert.ok(D.validateParty({...ok,identity:'FREE-TEXT-1'},d).some(e=>e.field==='partyEditor.identity'),type+' rejects an ID outside the list');
+  assert.ok(D.validateParty({...ok,name:'اسم مكتوب يدويًا'},d).some(e=>e.field==='partyEditor.identity'),type+' rejects a typed name');
+ }
+ for(const t of ['personal','passport','gcc','company'])assert.equal(D.isListed(t),false);
 });

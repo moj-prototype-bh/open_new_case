@@ -44,12 +44,17 @@
   // V2.4: identity types aligned with the court system.
   identityTypes:[{id:'personal',label:'الرقم الشخصي (بطاقة الهوية)'},{id:'passport',label:'رقم الجواز'},{id:'gcc',label:'الرقم الخليجي'},{id:'company',label:'سجل تجاري'},{id:'owners',label:'اتحاد ملاك'},{id:'institution',label:'مؤسسة / جمعية'},{id:'government',label:'هيئة حكومية'}],
   individualTypes:['personal','passport','gcc'],
-  governmentEntities:[{id:'GOV-01',label:'أمانة العاصمة'},{id:'GOV-02',label:'وزارة العدل والشؤون الإسلامية والأوقاف'},{id:'GOV-03',label:'إدارة الإصلاح والتأهيل'},{id:'GOV-04',label:'إدارة الاستملاك والتعويض'}],
+  governmentEntities:[{id:'GOV-01',label:'أمانة العاصمة'},{id:'GOV-02',label:'وزارة العدل والشؤون الإسلامية والأوقاف'},{id:'GOV-03',label:'إدارة الإصلاح والتأهيل'},{id:'GOV-04',label:'إدارة الاستملاك والتعويض'},{id:'GOV-05',label:'وزارة الإسكان والتخطيط العمراني'},{id:'GOV-06',label:'وزارة الأشغال'},{id:'GOV-07',label:'هيئة الكهرباء والماء'},{id:'GOV-08',label:'بلدية المحرق'}],
+  // V2.4.5: owners' associations, institutions/societies and government bodies are picked from a searchable
+  // list (ID + name); no free text. Demo records only.
+  ownersAssociations:[{id:'OWN-1001',label:'اتحاد ملاك برج الياسمين'},{id:'OWN-1002',label:'اتحاد ملاك مجمع اللؤلؤة السكني'},{id:'OWN-1003',label:'اتحاد ملاك أبراج السيف التجريبية'},{id:'OWN-1004',label:'اتحاد ملاك عمارة النخيل'},{id:'OWN-1005',label:'اتحاد ملاك مجمع الواحة'}],
+  institutions:[{id:'INS-2001',label:'جمعية البحرين الخيرية التجريبية'},{id:'INS-2002',label:'مؤسسة النور التجريبية'},{id:'INS-2003',label:'جمعية المحامين التجريبية'},{id:'INS-2004',label:'مؤسسة الخليج للتعليم التجريبية'},{id:'INS-2005',label:'جمعية الرفاع الثقافية التجريبية'}],
+  listedIdentityTypes:{owners:'ownersAssociations',institution:'institutions',government:'governmentEntities'},
   identityRecords:{
    personal:[{identity:'DEMO-ID-001',name:'أحمد خليل إبراهيم الحسن',gender:'ذكر',nationality:'بحريني'},{identity:'DEMO-ID-002',name:'مريم يوسف علي السعيد',gender:'أنثى',nationality:'بحريني'},{identity:'DEMO-ID-003',name:'راجيش كومار نائر',gender:'ذكر',nationality:'هندي'},{identity:'DEMO-USER-01',name:'مستخدم تجريبي محمد الأحمد',gender:'ذكر',nationality:'بحريني'}],
    company:[{identity:'DEMO-CR-001',name:'شركة المثال التجريبية'},{identity:'DEMO-CR-002',name:'مؤسسة العرض التجريبية'}]
   },
-  nationalities:['بحريني','سعودي','إماراتي','كويتي','عماني','قطري','مصري','أردني','هندي','باكستاني','أخرى'],
+  nationalities:['بحريني','سعودي','إماراتي','كويتي','عماني','قطري','يمني','عراقي','سوري','لبناني','فلسطيني','مصري','سوداني','أردني','مغربي','تونسي','جزائري','إيراني','تركي','هندي','باكستاني','بنغلاديشي','سريلانكي','نيبالي','فلبيني','إندونيسي','بريطاني','أمريكي','أخرى'],
   // V2.4: each sub-request has a fee category.
   //  P = proportional (amounts are summed, one fee on the total)
   //  F = unknown value (own fixed fee, not summed)

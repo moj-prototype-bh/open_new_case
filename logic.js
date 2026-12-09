@@ -113,7 +113,7 @@
  function migrateDraft(d){
   if(d.flow!==2&&d.flow!==3){
    const map=[0,1,0,2,3];d.step=map[d.step]??0;d.maxStep=map[d.maxStep]??0;
-   d.parties=(d.parties||[]).map(p=>({...party(),...p,source:p.source||'manual',lookup:p.identityType==='government'?{status:'idle'}:{status:'manual',source:lookupTypes[p.identityType]||'',identity:p.identity}}));
+   d.parties=(d.parties||[]).map(p=>({...party(),...p,source:p.source||'manual',lookup:isListed(p.identityType)?{status:'idle'}:{status:'manual',source:lookupTypes[p.identityType]||'',identity:p.identity}}));
    d.flow=2;
   }
   if(d.flow===2){
@@ -365,10 +365,13 @@
  }
  const bhPhone=v=>/^(\+?973)?[3617]\d{7}$/.test(String(v||'').replace(/[\s-]/g,''));
  const isIndividual=p=>C.individualTypes.includes(p.identityType);
+ // V2.4.5: identity types chosen from a fixed list (no free text).
+ const identityList=type=>C[C.listedIdentityTypes?.[type]]||null;
+ const isListed=type=>!!identityList(type);
  function validateParty(p,d){
   const e=[];const add=(f,m)=>e.push({field:'partyEditor.'+f,message:m});
   if(!C.identityTypes.some(t=>t.id===p.identityType))add('identityType','اختر نوع الهوية من القائمة.');
-  if(p.identityType==='government'&&!C.governmentEntities.some(g=>g.id===p.identity&&g.label===p.name))add('identity','اختر الهيئة الحكومية من القائمة.');
+  if(isListed(p.identityType)&&!identityList(p.identityType).some(g=>g.id===p.identity&&g.label===p.name))add('identity','اختر '+(p.identityType==='government'?'الهيئة الحكومية':p.identityType==='owners'?'اتحاد الملاك':'المؤسسة / الجمعية')+' من القائمة؛ لا يُقبل الإدخال من خارجها.');
   if(!present(p.identity))add('identity','أدخل رقم هوية الطرف.');
   if(!present(p.name))add('name','أدخل اسم الطرف.');
   // V2.4: gender and nationality are hidden for Bahraini records linked to the source entity.
@@ -495,6 +498,6 @@
   d.status='registered';d.registration={number:caseNumber(d),date:new Date().toISOString()};return d;
  }
  function escape(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- const api={LAST_STEP,submitFeeRequest,decideFeeRequest,isLocked,linkedParty,maskName,displayName,isBahrainiLinked,setPrincipals,subOptions,subDef,topicOptions,directFiling,subEditor,subError,validity,expireStale,statementData,defaultChallengeRequests,bhPhone,isIndividual,subFee,ensureApplicantParty,lookupAgency,referenceParties,syncCaseParties,migrateDraft,claimTotal,feeRuleFor,baseFee,feeTotal,cardLimit,paymentOptions,effectiveMethod,preparationNumber,issuePreparation,findByPreparation,settlePreparation,amendmentQuote,applyAmendment,challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
+ const api={LAST_STEP,identityList,isListed,submitFeeRequest,decideFeeRequest,isLocked,linkedParty,maskName,displayName,isBahrainiLinked,setPrincipals,subOptions,subDef,topicOptions,directFiling,subEditor,subError,validity,expireStale,statementData,defaultChallengeRequests,bhPhone,isIndividual,subFee,ensureApplicantParty,lookupAgency,referenceParties,syncCaseParties,migrateDraft,claimTotal,feeRuleFor,baseFee,feeTotal,cardLimit,paymentOptions,effectiveMethod,preparationNumber,issuePreparation,findByPreparation,settlePreparation,amendmentQuote,applyAmendment,challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.LawsuitDomain=api;
 })(typeof window==='undefined'?globalThis:window);
