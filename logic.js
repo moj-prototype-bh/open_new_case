@@ -417,7 +417,6 @@
    if(d.parties.some(p=>!C.routes[d.route].roles.includes(p.role)))add('parties','اختر صفة كل طرف في جدول الأطراف.');
    if(!d.parties.length)add('parties','أضف أطراف الطلب قبل المواصلة.');
    else for(const role of C.routes[d.route].roles)if(!d.parties.some(p=>p.role===role))add('parties','أضف طرفًا بصفة «'+role+'».');
-   if(d.partyEditor.identity&&!d.partyEditor.id)add('partyEditor.identity','أضف الطرف الجاري إدخاله أو ألغِ إدخاله قبل المواصلة.');
   }
   if(step===1){
    if(!topicOptions(d).some(t=>t.id===d.topic.main)&&!d.direct)add('topic.main','اختر الموضوع الرئيسي.');

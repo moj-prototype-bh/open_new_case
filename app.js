@@ -16,6 +16,7 @@ function render(focus=false){
  else if(state.screen==='result')main.innerHTML=U.result(state.draft);
  else if(state.screen==='amend')main.innerHTML=U.amendPage(state.draft,state.amend,state.errors);
  else main.innerHTML=U.wizard(state.draft,state.errors,state.busy);
+ if(state.partyModal&&modal.open&&state.draft)document.getElementById('modal-content').innerHTML=U.partyModal(state.draft,state.partyErrors||[]);
  if(focus){document.getElementById('step-heading')?.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});}
 }
 function changed(){state.dirty=true;state.version++;if(state.draft)state.draft.ack=false;}
@@ -290,14 +291,17 @@ async function submitAmend(){
  if(quote.total>0)confirmDialog('سداد رسم لائحة الطلبات','سيتم سداد '+D.money(quote.total)+' د.ب (محاكاة) وتقديم اللائحة بالمبالغ المعدلة.',go,'دفع وتقديم');
  else await go();
 }
+// V2.4.3: the party form lives in a popup; closing it discards the unsaved entry.
+function openPartyModal(errorList=[]){state.partyModal=true;state.partyErrors=errorList;if(modal.open)document.getElementById('modal-content').innerHTML=U.partyModal(state.draft,errorList);else openDialog(U.partyModal(state.draft,errorList));}
+modal.addEventListener('close',()=>{document.getElementById('modal-content').replaceChildren();if(state.partyModal){state.partyModal=false;state.partyErrors=[];if(state.draft)state.draft.partyEditor=D.party();}});
 function addParty(){
  const d=state.draft;if(d.partyEditor.identityType!=='government'&&d.partyEditor.lookup?.status==='idle')autoLookupParty();d.partyEditor.identity=D.normalizeDigits(d.partyEditor.identity).toUpperCase().replace(/^GOV/,'GOV');
  if(d.partyEditor.identityType==='government')d.partyEditor.identity=C.governmentEntities.find(g=>g.id.toUpperCase()===d.partyEditor.identity)?.id||d.partyEditor.identity;
  const errors=D.validateParty(d.partyEditor,d);
- if(errors.length){showErrors(errors);return;}
+ if(errors.length){openPartyModal(errors);document.querySelector('#modal .error-summary')?.focus();return;}
  const item=structuredClone(d.partyEditor);item.id=item.id||D.uid('PARTY');
  const i=d.parties.findIndex(p=>p.id===item.id);if(i>=0)d.parties[i]=item;else d.parties.push(item);
- d.partyEditor=D.party();D.invalidate(d);changed();state.errors=[];render();toast('تمت إضافة الطرف إلى الجدول.');
+ closeDialog();d.partyEditor=D.party();D.invalidate(d);changed();state.errors=state.errors.filter(e=>e.field!=='parties');render();toast('تمت إضافة الطرف إلى الجدول.');
 }
 async function uploadFiles(input){
  const files=[...input.files],category=input.dataset.category,d=state.draft;
@@ -503,8 +507,9 @@ const handlers={
  'edit-subtopic':el=>{state.draft.subEditor={...D.subEditor(),...structuredClone(state.draft.subtopics.find(x=>x.id===el.dataset.id))};render();document.getElementById(U.fieldId('subEditor.name'))?.focus();},
  'delete-subtopic':el=>confirmDialog('حذف الطلب الفرعي','سيعاد تحديد المحكمة والرسوم بعد حذف هذا الطلب.',()=>{state.draft.subtopics=state.draft.subtopics.filter(x=>x.id!==el.dataset.id);if(state.draft.subEditor.id===el.dataset.id)state.draft.subEditor=D.subEditor();D.invalidate(state.draft,'court');changed();render();},'حذف الطلب'),
  'add-party':addParty,
- 'cancel-party':()=>{state.draft.partyEditor=D.party();state.errors=[];changed();render();},
- 'edit-party':el=>{state.draft.partyEditor=structuredClone(state.draft.parties.find(p=>p.id===el.dataset.id));state.errors=[];render();document.getElementById(U.fieldId('partyEditor.role'))?.focus();},
+ 'open-party':()=>{state.draft.partyEditor=D.party();openPartyModal();document.getElementById(U.fieldId('partyEditor.identity'))?.focus();},
+ 'cancel-party':()=>{closeDialog();},
+ 'edit-party':el=>{state.draft.partyEditor=structuredClone(state.draft.parties.find(p=>p.id===el.dataset.id));openPartyModal();document.getElementById(U.fieldId('partyEditor.role'))?.focus();},
  'delete-party':el=>confirmDialog('حذف الطرف','هل تريد إزالة هذا الطرف من الطلب؟',()=>{state.draft.parties=state.draft.parties.filter(p=>p.id!==el.dataset.id);D.invalidate(state.draft);changed();render();},'حذف الطرف'),
  'applicant-party-unused':()=>{const d=state.draft,a=d.applicant;d.partyEditor={...D.party(),identityType:'personal',identity:a.personalId,role:C.routes[d.route].roles[0],lookup:D.lookupPartyIdentity('personal',a.personalId)};changed();render();},
  'upload':el=>document.getElementById('upload-'+el.dataset.category)?.click(),

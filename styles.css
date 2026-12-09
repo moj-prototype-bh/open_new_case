@@ -401,3 +401,8 @@ tr.incomplete-row td{background:#fdf6f5}
 .rule-row>svg{width:34px;height:34px;padding:7px;border-radius:50%;background:var(--gold-soft);color:#7a6234}
 .rule-row strong{color:var(--navy);font-size:15px}.rule-row p{margin:2px 0 0;font-size:13px;color:#475467}
 @media(max-width:600px){.detail-row{flex-wrap:wrap}.detail-row .actions{width:100%}}
+/* V2.4.3: «إضافة طرف» opens a popup */
+.add-party-bar{margin-top:16px;gap:12px}
+.add-party-bar .help-text{margin:0}
+dialog:has(#party-form){max-width:760px}
+#modal .error-summary{margin-bottom:18px}
