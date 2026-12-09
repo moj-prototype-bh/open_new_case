@@ -119,7 +119,7 @@
   if(d.flow===2){
    d.applicant={agencyKind:'local',agencyCheck:{status:'idle'},principals:[],otherAgency:{type:'external',issuer:'',date:''},foreignAgency:{country:'',issuer:'',date:'',authenticated:false},...d.applicant};
    d.subtopics=(d.subtopics||[]).map(x=>({inputs:{},reason:'',against:'all',...x}));
-   d.subEditor=subEditor();d.partyEditor=party();d.direct=d.direct||'';d.exemption=!!d.exemption;d.createdAt=d.createdAt||d.updatedAt||new Date().toISOString();
+   d.subEditor=subEditor();d.partyEditor=party();d.direct=d.direct||'';d.feeRequest=d.feeRequest||(d.exemption?'exemption':'');d.createdAt=d.createdAt||d.updatedAt||new Date().toISOString();
    d.payMethod=['card','sadad','benefit'].includes(d.payMethod)?d.payMethod:'card';d.preparation=d.preparation||null;d.deferral=d.deferral||null;d.amendments=d.amendments||[];
    d.flow=3;
   }
@@ -200,6 +200,7 @@
   if(base.propFee||(!base.parts.length&&!isBcdrCassation(d)))items.push({label:base.parts.length?base.label+' ('+money(base.propBasis)+' د.ب)':'الحد الأدنى للرسم',fils:base.parts.length?base.propFee:base.fils,kind:'base',basisText:base.parts.length?(R.proportional.rate*100)+'% من مجموع الطلبات النسبية'+(feeRuleFor(d).factor?' × '+feeRuleFor(d).factor:''):''});
   for(const p of base.parts.filter(p=>p.kind!=='P'))items.push({label:'رسم الطلب: '+p.name,fils:p.fils,kind:'base',basisText:p.text+(p.basis?' — الأساس '+money(p.basis)+' د.ب':'')});
   if(isBcdrCassation(d))items.push({label:R.bcdr.feeLabel,fils:R.bcdr.fils,kind:'base'});
+  if(d.session==='remote')items.push({label:R.remoteSession.label,fils:R.remoteSession.fils,kind:'fixed'});
   items.push(...R.fixed.map(f=>({label:f.label+(f.perOpponent?' × '+opponents:''),fils:f.perOpponent?f.fils*opponents:f.fils,kind:'fixed'})));
   if(d.route==='cassation'){
    const bail=isBcdrCassation(d)?{label:R.bcdr.bailLabel,fils:Math.round(base.propBasis*R.bcdr.bailRate)}:{label:R.cassationBail.label,fils:R.cassationBail.fils};
@@ -222,6 +223,7 @@
  function effectiveMethod(d){const o=paymentOptions(d);return o.methods.find(m=>m.id===d.payMethod&&!m.disabled)?.id||'sadad';}
  function finalAction(fee,d){
   if(fee.status!=='ready')return 'unavailable';
+  if(d?.feeRequest&&feeTotal(fee)>0)return 'fee-request';
   if(feeTotal(fee)<=0)return 'register';
   if(!d)return 'pay';
   return effectiveMethod(d)==='card'?'pay':'prepare';
@@ -453,7 +455,7 @@
  function validity(d,now=Date.now()){
   const V=C.validity;
   if(d.status==='prepared'&&d.preparation){const days=V.incompleteDays,start=Date.parse(d.preparation.issuedAt);return mk('prepared',start,days,now);}
-  if(d.status==='draft'&&!['pending','paid'].includes(d.payment?.status)){const days=d.exemption?V.draftDaysWithExemption:V.draftDays,start=Date.parse(d.createdAt||d.updatedAt||new Date(now).toISOString());return mk('draft',start,days,now);}
+  if(d.status==='draft'&&!['pending','paid'].includes(d.payment?.status)){const days=d.feeRequest?V.draftDaysWithExemption:V.draftDays,start=Date.parse(d.createdAt||d.updatedAt||new Date(now).toISOString());return mk('draft',start,days,now);}
   return null;
   function mk(kind,start,days,now){const expiresAt=start+days*DAY,remaining=Math.ceil((expiresAt-now)/DAY);return {kind,days,expiresAt:new Date(expiresAt).toISOString(),remainingDays:Math.max(0,remaining),expired:expiresAt<=now};}
  }
@@ -479,11 +481,20 @@
  const LAST_STEP=C.stepLabels.length-1;
  function validateFinal(d){return C.stepLabels.map((_,i)=>validateStep(d,i)).flat();}
  function canStartPayment(d){return !['pending','paid'].includes(d.payment.status)&&!['registered','prepared'].includes(d.status);}
+ // V2.4.4: a fee exemption / deferral request saves the filing as a locked draft until decided.
+ function submitFeeRequest(d){d.feeRequestStatus='submitted';d.feeRequestDate=new Date().toISOString();return d;}
+ function decideFeeRequest(d,approved=true){
+  if(d.feeRequestStatus!=='submitted')return d;
+  if(!approved){d.feeRequestStatus='rejected';d.feeRequest='';return d;}
+  d.feeRequestStatus='approved';d.payment={status:d.feeRequest==='deferral'?'deferred':'exempted',id:(d.feeRequest==='deferral'?'DEF-':'EXM-')+preparationNumber(d),method:d.feeRequest};
+  return completeRegistration(d);
+ }
+ const isLocked=d=>d.status==='draft'&&d.feeRequestStatus==='submitted';
  function completeRegistration(d){
   if(d.registration)return d;
   d.status='registered';d.registration={number:caseNumber(d),date:new Date().toISOString()};return d;
  }
  function escape(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- const api={LAST_STEP,linkedParty,maskName,displayName,isBahrainiLinked,setPrincipals,subOptions,subDef,topicOptions,directFiling,subEditor,subError,validity,expireStale,statementData,defaultChallengeRequests,bhPhone,isIndividual,subFee,ensureApplicantParty,lookupAgency,referenceParties,syncCaseParties,migrateDraft,claimTotal,feeRuleFor,baseFee,feeTotal,cardLimit,paymentOptions,effectiveMethod,preparationNumber,issuePreparation,findByPreparation,settlePreparation,amendmentQuote,applyAmendment,challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
+ const api={LAST_STEP,submitFeeRequest,decideFeeRequest,isLocked,linkedParty,maskName,displayName,isBahrainiLinked,setPrincipals,subOptions,subDef,topicOptions,directFiling,subEditor,subError,validity,expireStale,statementData,defaultChallengeRequests,bhPhone,isIndividual,subFee,ensureApplicantParty,lookupAgency,referenceParties,syncCaseParties,migrateDraft,claimTotal,feeRuleFor,baseFee,feeTotal,cardLimit,paymentOptions,effectiveMethod,preparationNumber,issuePreparation,findByPreparation,settlePreparation,amendmentQuote,applyAmendment,challengeMapping,caseTypeOptions,clearReference,caseNumber,filingNotifications,lookupPartyIdentity,uid,address,party,createDraft,resolveCourts,courtsFor,normalizeDigits,toFils,money,feesFor,finalAction,invalidate,lookupReference,validDemoDate,appealAvailability,minimumSubrequests,referenceRequests,createLinkedDraft,parseFilingLink,docsFor,validateParty,validateStep,validateFinal,canStartPayment,completeRegistration,escape};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.LawsuitDomain=api;
 })(typeof window==='undefined'?globalThis:window);

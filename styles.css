@@ -406,3 +406,10 @@ tr.incomplete-row td{background:#fdf6f5}
 .add-party-bar .help-text{margin:0}
 dialog:has(#party-form){max-width:760px}
 #modal .error-summary{margin-bottom:18px}
+/* V2.4.4: fee request (exemption OR deferral), enabled after the declaration */
+.fee-request{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:18px 0 0;background:#fff}
+.fee-request legend{font-weight:700;color:var(--navy);padding:0 6px}
+.fee-request.disabled{opacity:.6;background:#f7f6f2}
+.fee-request .help-text{display:flex;gap:6px;align-items:center;margin:0 0 10px}
+.fee-request .help-text svg{width:15px;height:15px}
+.fee-request .notice{margin:12px 0 0}

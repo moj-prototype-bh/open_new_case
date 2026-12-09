@@ -101,7 +101,7 @@ test('valuation documents are required for partition and ownership requests; oth
 });
 test('validity: drafts 7 days (15 with exemption), preparation numbers 10 days, then automatic cancellation',()=>{
  const d=initialDraft(),t0=Date.parse(d.createdAt);
- assert.equal(D.validity(d,t0).days,7);d.exemption=true;assert.equal(D.validity(d,t0).days,15);d.exemption=false;
+ assert.equal(D.validity(d,t0).days,7);d.feeRequest='exemption';assert.equal(D.validity(d,t0).days,15);d.feeRequest='';
  assert.equal(D.validity(d,t0+3*DAY).remainingDays,4);
  assert.equal(D.expireStale(d,t0+6*DAY),false);assert.equal(D.expireStale(d,t0+7*DAY+1),true);assert.equal(d.status,'cancelled');
  const p=initialDraft();p.subtopics=[{name:'مطالبة مالية',amount:'100'}];p.fee=D.feesFor(p);D.issuePreparation(p);
@@ -125,4 +125,15 @@ test('V2.4.1: the applicant needs a phone OR an email; requests missing a reason
  d.applicant.email='';assert.ok(D.validateStep(d,0).some(e=>e.field==='applicant.mobile'&&e.message.includes('أحدهما')));
  const a=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');
  assert.ok(D.validateStep(a,1).some(e=>e.message.startsWith('الطلب رقم 1')));
+});
+test('V2.4.4: remote hearing fee; exemption OR deferral saves a locked draft until decided',()=>{
+ const d=initialDraft();d.topic.main='civil';d.subtopics=[{name:'مطالبة مالية',amount:'1000'}];
+ d.session='onsite';assert.ok(!D.feesFor(d).items.some(i=>i.label==='رسم الجلسة عن بعد'));
+ d.session='remote';assert.equal(D.feesFor(d).items.find(i=>i.label==='رسم الجلسة عن بعد').fils,6000);
+ d.fee=D.feesFor(d);d.feeRequest='deferral';assert.equal(D.finalAction(d.fee,d),'fee-request');
+ assert.equal(D.validity(d).days,15);
+ D.submitFeeRequest(d);assert.equal(D.isLocked(d),true);
+ D.decideFeeRequest(d,true);assert.equal(d.status,'registered');assert.equal(d.payment.status,'deferred');
+ const e=initialDraft();e.subtopics=[{name:'مطالبة مالية',amount:'1000'}];e.fee=D.feesFor(e);e.feeRequest='exemption';D.submitFeeRequest(e);
+ D.decideFeeRequest(e,false);assert.equal(D.isLocked(e),false);assert.equal(e.feeRequest,'');assert.equal(D.finalAction(e.fee,e),'pay');
 });

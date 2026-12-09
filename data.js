@@ -151,11 +151,15 @@
    cassationBail:{label:'كفالة الطعن بالتمييز',fils:100000,note:'تُسدد مع رسم الطعن في عملية واحدة، ويفصل النظام بينهما آليًا. ترد الكفالة عند قبول الطعن.'},
    // BCDR cassation: fixed fee + bail of 1% of the judged amount.
    bcdr:{feeLabel:'رسم الطعن بالتمييز على حكم الغرفة (رسم ثابت)',fils:50000,bailRate:0.01,bailLabel:'كفالة الطعن (1% من المبلغ المحكوم به)'},
-   amendment:{label:'فرق رسم تعديل الطلبات',filingFils:1000}
+   amendment:{label:'فرق رسم تعديل الطلبات',filingFils:1000},
+   // V2.4.4: remote hearing fee.
+   remoteSession:{label:'رسم الجلسة عن بعد',fils:6000}
   },
   paymentRules:{cardLimitFils:1000000,deferralReasons:['عدم القدرة على السداد (إعسار)','دعوى عمالية معفاة جزئيًا','أخرى'],showDeferral:false},
   // V2.4: validity of drafts and incomplete transactions.
   validity:{draftDays:7,draftDaysWithExemption:15,incompleteDays:10},
+  // V2.4.4: one fee request at most — exemption OR deferral.
+  feeRequests:[{id:'',label:'لا أرغب'},{id:'exemption',label:'طلب إعفاء من الرسوم'},{id:'deferral',label:'طلب تأجيل الرسوم'}],
   links:{inquiry:''}
  };
  data.caseTypes=data.caseTypeTree.flatMap(g=>g.subs);
