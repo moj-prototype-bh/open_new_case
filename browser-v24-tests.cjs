@@ -31,6 +31,10 @@ let passed=0;
    await create(p);await fill(p);await act(p,'save-exit').click();
    await expect(p.locator('.case-card')).toHaveCount(1);await expect(p.locator('.case-card')).toContainText('متبقٍ 7');
    await expect(p.locator('.hero-stats')).toContainText('1');await shot(p,'v24-home');
+   await p.locator('[data-action="stat-detail"][data-kind="validity"]').click();await expect(p.locator('#modal')).toContainText('15 يومًا');await act(p,'close-modal').click();
+   await p.locator('[data-action="stat-detail"][data-kind="registered"]').click();await expect(p.locator('#modal')).toContainText('لا توجد دعاوى مسجلة');await act(p,'close-modal').click();
+   await p.locator('[data-action="stat-detail"][data-kind="incomplete"]').click();await expect(p.locator('#modal .detail-row')).toHaveCount(1);await shot(p,'v24-stat-detail');
+   await p.locator('#modal [data-action="resume"]').click();await expect(p.locator('#step-heading')).toHaveText('مقدم الطلب والأطراف');await act(p,'home').click();
    await p.locator('.case-card [data-action="resume"]').click();await expect(p.locator('#step-heading')).toHaveText('مقدم الطلب والأطراف');
   });
   await run('initial: derived main type, masked linked names, gender hidden for Bahrainis, requests with reasons, statement',async p=>{

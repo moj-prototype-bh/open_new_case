@@ -469,6 +469,7 @@ async function applyDemo(){
 }
 const handlers={
  'new':()=>openDialog(U.routeModal()),
+ 'stat-detail':el=>openDialog(U.statDetailModal(el.dataset.kind,state.items)),
  'complete-request':()=>{openDialog(U.preparationModal());document.getElementById('prep-number')?.focus();},
  'inquiry-link':()=>{if(C.links.inquiry)window.open(C.links.inquiry,'_blank','noopener');else toast('رابط صفحة الاستعلامات العدلية لم يُزوَّد بعد. سيُضاف عند توفره.');},
  'pick-case':el=>{const d=state.draft;d.reference.number=el.dataset.number;lookup(el.dataset.judgment);},
@@ -525,6 +526,7 @@ document.addEventListener('click',async event=>{
  const el=event.target.closest('[data-action]');if(!el)return;
  if(el.tagName==='A'&&!el.getAttribute('href')?.startsWith('#file?'))event.preventDefault();
  if(state.busy&&el.dataset.action!=='close-modal')return;
+ if(modal.open&&modal.contains(el)&&['resume','view-file','statement'].includes(el.dataset.action))closeDialog();
  const handler=handlers[el.dataset.action];if(!handler)return;
  try{await handler(el);}catch(e){toast(e.message||'حدث خطأ في التجربة. يرجى إعادة المحاولة.',true);console.error(e);}
 });
