@@ -118,3 +118,11 @@ test('the statement of claim is generated from the filing',()=>{
  assert.equal(s.requests[0].reason,'دين ثابت');assert.equal(s.total,'1,200.000');
  const a=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');assert.equal(D.statementData(a).title,'صحيفة استئناف');
 });
+test('V2.4.1: the applicant needs a phone OR an email; requests missing a reason are named by row',()=>{
+ const d=initialDraft();d.applicant.email='';d.applicant.confirmEmail='';
+ assert.ok(!D.validateStep(d,0).some(e=>e.field.startsWith('applicant.')));
+ d.applicant.mobile='';d.applicant.email='a@b.co';d.applicant.confirmEmail='a@b.co';assert.ok(!D.validateStep(d,0).some(e=>e.field.startsWith('applicant.')));
+ d.applicant.email='';assert.ok(D.validateStep(d,0).some(e=>e.field==='applicant.mobile'&&e.message.includes('أحدهما')));
+ const a=D.createLinkedDraft('appeal','01/2026/01001/1','J-01');
+ assert.ok(D.validateStep(a,1).some(e=>e.message.startsWith('الطلب رقم 1')));
+});

@@ -36,7 +36,7 @@ let passed=0;
   await run('initial: derived main type, masked linked names, gender hidden for Bahrainis, requests with reasons, statement',async p=>{
    await create(p);
    await field(p,'caseType').selectOption('دعاوى الإيجارات');await expect(p.locator('#case-main')).toContainText('مدني');
-   await field(p,'applicant.mobile').fill('33334444');await field(p,'applicant.email').fill('a@b.co');await field(p,'applicant.confirmEmail').fill('a@b.co');
+   await field(p,'applicant.mobile').fill('33334444');
    await expect(p.locator('.applicant-row .role-fixed')).toHaveText('المدعي');
    await field(p,'partyEditor.identity').fill('DEMO-ID-001');await field(p,'partyEditor.identity').blur();
    await expect(field(p,'partyEditor.name')).toHaveValue('أحمد خليل **** ****');await expect(p.locator('#gn-gender')).toBeHidden();
@@ -68,7 +68,7 @@ let passed=0;
    await expect(p.locator('.filing-availability')).toContainText('8 أيام');
    await expect(p.locator('[data-party-role]')).toHaveCount(2);await expect(p.locator('.applicant-row .role-fixed')).toHaveText('المستأنف');
    await fill(p);await next(p,'موضوع الدعوى والمحكمة');
-   await expect(p.locator('.subs-table')).toContainText('إلغاء الحكم');await expect(p.locator('.subs-table')).toContainText('1,450.000');await act(p,'save-topic').click();await expect(p.locator('.error-summary')).toContainText('سبب');await fill(p);
+   await expect(p.locator('.subs-table')).toContainText('إلغاء الحكم');await expect(p.locator('.subs-table')).toContainText('1,450.000');await act(p,'save-topic').click();await expect(p.locator('.error-summary')).toContainText('الطلب رقم 1');await expect(p.locator('tr.incomplete-row .row-missing')).toContainText('سبب');await fill(p);
    await act(p,'save-topic').click();await expect(p.locator('.court-single')).toContainText('بصفتها الاستئنافية');
    await scenario(p,{asOfDate:'2026-11-25'});await act(p,'step').click();
    await expect(p.locator('.filing-availability')).toContainText('بعد انتهاء المدة');await shot(p,'v24-appeal');

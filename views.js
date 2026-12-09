@@ -146,16 +146,16 @@ function applicant(d){
  const tips=[d.route==='initial'?'اختر <b>نوع الدعوى</b>؛ يُحدد التصنيف الرئيسي تلقائيًا.':'اختر القضية والحكم من القائمة؛ تُسترجع الأطراف تلقائيًا وتختار صفة كل طرف.',
   'إذا كنت تقدم الدعوى <b>لشخصك</b> تُضاف تلقائيًا إلى الأطراف بصفة '+C.routes[d.route].roles[0]+'.',
   'الوكيل لا يُعد طرفًا؛ بعد التحقق من الوكالة اختر الموكلين الذين تقيد الدعوى عنهم.',
-  'رقم الهاتف بحريني من 8 أرقام، ويُستخدم للإشعارات.'];
+  'أدخل <b>رقم الهاتف أو البريد الإلكتروني</b> (أحدهما يكفي)؛ الهاتف بحريني من 8 أرقام.'];
  return guide('إرشادات هذه الخطوة',tips)+referenceBlock(d)+caseTypeSection(d)+
  '<section class="form-section"><h3 class="subheading">بيانات مقدم الطلب</h3><div class="identity-card"><div class="avatar">'+icon('user')+'</div><div><strong>'+esc(a.name)+'</strong><span>الرقم الشخصي: <bdi>'+esc(a.personalId)+'</bdi> · الدخول بالمفتاح الإلكتروني</span></div><span class="badge green">'+icon('check')+' موثق</span></div><div class="form-grid">'+
  select('صفة مقدم الطلب','applicant.role',a.role,C.applicantRoles,true,true)+
  (a.role==='agency'?agencyFields(a,d):'')+
  (a.role==='government'?select('الجهة الحكومية','applicant.government',a.government,C.governments,true,true):'')+
  (a.role==='lawfirm'?'<div class="full">'+notice('ممثل مكتب المحاماة لا يُعد طرفًا في الدعوى؛ أضف الأطراف في الجدول أدناه.')+'</div>':'')+
- input('رقم الهاتف النقال','applicant.mobile',a.mobile,{required:true,type:'tel',ltr:true,placeholder:'3XXXXXXX',help:'رقم بحريني من 8 أرقام.'})+
- '<div></div>'+input('البريد الإلكتروني','applicant.email',a.email,{required:true,type:'email',ltr:true,placeholder:'name@example.com'})+
- input('تأكيد البريد الإلكتروني','applicant.confirmEmail',a.confirmEmail,{required:true,type:'email',ltr:true})+'</div></section>'+
+ input('رقم الهاتف النقال','applicant.mobile',a.mobile,{type:'tel',ltr:true,placeholder:'3XXXXXXX',help:'رقم بحريني من 8 أرقام. الهاتف أو البريد الإلكتروني: أحدهما إلزامي.'})+
+ '<div></div>'+input('البريد الإلكتروني','applicant.email',a.email,{type:'email',ltr:true,placeholder:'name@example.com'})+
+ input('تأكيد البريد الإلكتروني','applicant.confirmEmail',a.confirmEmail,{type:'email',ltr:true,help:'مطلوب فقط عند إدخال البريد الإلكتروني.'})+'</div></section>'+
  '<section class="form-section parties-section" id="parties-section"><h3 class="subheading">'+icon('users')+' أطراف الدعوى</h3>'+parties(d)+'</section>';
 }
 function agencyFields(a,d){
@@ -178,7 +178,7 @@ function subtopicTable(d,editable=true){
  const opp=C.routes[d.route].roles[1];
  const target=s=>s.against&&s.against!=='all'?D.displayName(d.parties.find(p=>p.id===s.against)||{})||'—':'جميع الخصوم';
  const base=D.baseFee(d);
- const body=d.subtopics.length?'<div class="table-wrap"><table class="stack-table subs-table"><thead><tr><th>الطلب</th><th>المبلغ / الأساس (د.ب)</th><th>الرسم (د.ب)</th><th>موجه ضد</th>'+(editable?'<th>الإجراء</th>':'')+'</tr></thead><tbody>'+d.subtopics.map((s,i)=>{const def=D.subDef(d,s.name);return '<tr><td data-label="الطلب"><span class="request-index">'+(i+1)+'</span><strong class="inline">'+esc(s.name)+'</strong> <span class="badge kind-'+(def?.kind||'P')+'">'+(kindLabel[def?.kind]||'')+'</span>'+(s.reason?'<small class="reason">السبب: '+esc(s.reason)+'</small>':'')+'</td><td data-label="المبلغ / الأساس">'+subBasisText(d,s)+'</td><td data-label="الرسم" class="sub-fee">'+subFeeCell(d,s)+'</td><td data-label="موجه ضد"><small>'+esc(target(s))+'</small></td>'+(editable?'<td data-label="الإجراء"><button class="icon-button" data-action="edit-subtopic" data-id="'+s.id+'" aria-label="تعديل '+esc(s.name)+'">'+icon('edit')+'</button><button class="icon-button" data-action="delete-subtopic" data-id="'+s.id+'" aria-label="حذف '+esc(s.name)+'">'+icon('trash')+'</button></td>':'')+'</tr>';}).join('')+'</tbody></table></div>'+
+ const body=d.subtopics.length?'<div class="table-wrap"><table class="stack-table subs-table"><thead><tr><th>الطلب</th><th>المبلغ / الأساس (د.ب)</th><th>الرسم (د.ب)</th><th>موجه ضد</th>'+(editable?'<th>الإجراء</th>':'')+'</tr></thead><tbody>'+d.subtopics.map((s,i)=>{const def=D.subDef(d,s.name);return '<tr'+(editable&&D.subError(d,s)?' class="incomplete-row"':'')+'><td data-label="الطلب"><span class="request-index">'+(i+1)+'</span><strong class="inline">'+esc(s.name)+'</strong> <span class="badge kind-'+(def?.kind||'P')+'">'+(kindLabel[def?.kind]||'')+'</span>'+(s.reason?'<small class="reason">السبب: '+esc(s.reason)+'</small>':'')+(editable&&D.subError(d,s)?'<small class="row-missing">'+icon('info')+esc(D.subError(d,s))+' اضغط «تعديل» لإكماله.</small>':'')+'</td><td data-label="المبلغ / الأساس">'+subBasisText(d,s)+'</td><td data-label="الرسم" class="sub-fee">'+subFeeCell(d,s)+'</td><td data-label="موجه ضد"><small>'+esc(target(s))+'</small></td>'+(editable?'<td data-label="الإجراء"><button class="icon-button" data-action="edit-subtopic" data-id="'+s.id+'" aria-label="تعديل '+esc(s.name)+'">'+icon('edit')+'</button><button class="icon-button" data-action="delete-subtopic" data-id="'+s.id+'" aria-label="حذف '+esc(s.name)+'">'+icon('trash')+'</button></td>':'')+'</tr>';}).join('')+'</tbody></table></div>'+
   '<div class="fee-summary"><div><span>مجموع الطلبات النسبية</span><bdi>'+D.money(base.propBasis)+' د.ب</bdi></div><div><span>الرسم النسبي على المجموع'+(D.feeRuleFor(d).factor?' × '+D.feeRuleFor(d).factor:'')+'</span><bdi>'+D.money(base.propFee)+' د.ب</bdi></div><div><span>رسوم الطلبات الثابتة والخاصة</span><bdi>'+D.money(base.parts.filter(p=>p.kind!=='P').reduce((t,p)=>t+p.fils,0))+' د.ب</bdi></div><div class="total"><span>إجمالي رسوم الطلبات</span><bdi id="sub-fee-total">'+D.money(base.fils)+' د.ب</bdi></div></div>':'<p class="subrequest-empty">لم تُضف طلبات بعد.</p>';
  return '<div id="'+fieldId('subtopics')+'" tabindex="-1">'+body+'</div>';
 }

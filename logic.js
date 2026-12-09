@@ -409,10 +409,11 @@
     }
    }
    if(a.role==='government'&&!C.governments.includes(a.government))add('applicant.government','اختر الجهة الحكومية.');
-   if(!present(a.mobile))add('applicant.mobile','أدخل رقم الهاتف النقال.');
-   else if(!bhPhone(a.mobile))add('applicant.mobile','أدخل رقم هاتف بحريني صحيحًا من 8 أرقام (مثال: 3XXXXXXX).');
-   if(!email(a.email))add('applicant.email','أدخل بريدًا إلكترونيًا صحيحًا.');
-   if(!present(a.confirmEmail)||a.email!==a.confirmEmail)add('applicant.confirmEmail','يجب أن يطابق تأكيد البريد البريد الإلكتروني.');
+   // V2.4.1: phone OR email is enough; the email (and its confirmation) is checked only when entered.
+   if(!present(a.mobile)&&!present(a.email))add('applicant.mobile','أدخل رقم الهاتف النقال أو البريد الإلكتروني (أحدهما على الأقل).');
+   if(present(a.mobile)&&!bhPhone(a.mobile))add('applicant.mobile','أدخل رقم هاتف بحريني صحيحًا من 8 أرقام (مثال: 3XXXXXXX).');
+   if(present(a.email)&&!email(a.email))add('applicant.email','أدخل بريدًا إلكترونيًا صحيحًا.');
+   if(present(a.email)&&a.email!==a.confirmEmail)add('applicant.confirmEmail','يجب أن يطابق تأكيد البريد البريد الإلكتروني.');
    if(d.parties.some(p=>!C.routes[d.route].roles.includes(p.role)))add('parties','اختر صفة كل طرف في جدول الأطراف.');
    if(!d.parties.length)add('parties','أضف أطراف الطلب قبل المواصلة.');
    else for(const role of C.routes[d.route].roles)if(!d.parties.some(p=>p.role===role))add('parties','أضف طرفًا بصفة «'+role+'».');
@@ -422,7 +423,7 @@
    if(!topicOptions(d).some(t=>t.id===d.topic.main)&&!d.direct)add('topic.main','اختر الموضوع الرئيسي.');
    if(d.route!=='initial'&&!d.direct&&d.topic.main!==d.reference.data?.topic)add('topic.main','يجب أن يطابق الموضوع القضية محل الطعن.');
    if(d.subtopics.length<minimumSubrequests(d))add('subtopics','أضف طلبًا واحدًا على الأقل.');
-   for(const s of d.subtopics){const m=subError(d,s);if(m){add('subtopics','«'+s.name+'»: '+m);}}
+   d.subtopics.forEach((s,i)=>{const m=subError(d,s);if(m)add('subtopics','الطلب رقم '+(i+1)+' «'+s.name+'»: '+m+' اضغط زر التعديل في السطر '+(i+1)+' لإكماله.');});
    if(!d.topic.saved)add('topic.main','احفظ الموضوع لتحديد المحكمة المختصة.');
    if(!d.topic.courtId||!d.topic.courts.some(c=>c.id===d.topic.courtId))add('topic.courtId','حدد المحكمة المختصة بعد حفظ الموضوع.');
    if(d.subEditor.name)add('subEditor.name','أضف الطلب الجاري إدخاله أو ألغِ إدخاله قبل المواصلة.');

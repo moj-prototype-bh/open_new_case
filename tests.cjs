@@ -48,7 +48,7 @@ test('final validation cannot bypass earlier steps or reference verification', (
  const d=D.createDraft('appeal');
  const errors=D.validateFinal(d);
  assert.ok(errors.some(e=>e.field==='reference.number'));
- assert.ok(errors.some(e=>e.field==='applicant.email'));
+ assert.ok(errors.some(e=>e.field==='applicant.mobile'));
  assert.ok(errors.some(e=>e.field==='topic.courtId'));
  assert.ok(errors.some(e=>e.field==='parties'));
  assert.ok(errors.some(e=>e.field==='session'));
