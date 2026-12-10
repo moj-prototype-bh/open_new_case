@@ -120,7 +120,7 @@ python -m http.server 4173
 | browser-tests.cjs | اختبارات الرحلات الأصلية في متصفح معزول |
 | browser-filing-tests.cjs | اختبارات الإشعارات والمدد والدخول المباشر والطلبات الفرعية |
 | v24-tests.cjs / browser-v24-tests.cjs | اختبارات متطلبات V2.4 (المنطق والمتصفح) |
-| fonts/ | خط IBM Plex Sans Arabic (رخصة OFL) |
+| fonts/ | خط Noto Kufi Arabic (رخصة OFL) |
 | v1-tests.cjs | اختبارات الترقيم والتصفية ومصادر الهوية والتوافق القديم |
 | browser-v1-tests.cjs | اختبارات ملاحظات V1 في المتصفح |
 | V1-CHANGES.md | مطابقة الملاحظات وحالة البنود التي تحتاج مرجعًا إضافيًا |
