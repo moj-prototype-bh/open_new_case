@@ -451,3 +451,13 @@ h2,h3,.panel-head h2{color:var(--navy)}
 .prototype-bar{background:#eef2f8;color:#3c4f6e;border-bottom:1px solid #e2e6ec}
 .demo-dot{background:var(--accent)}
 @media(max-width:767px){.service-bar{padding:0 10px}.service-bar-inner{border-radius:14px}}
+/* V2.4.7: hero split — top navy box, then 4 separate stat cards */
+.hero{margin-bottom:16px}
+.hero-stats.stat-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;border:0;background:transparent;margin-bottom:24px}
+.stat-cards>.stat-tile,.stat-cards>.stat-tile+.stat-tile{background:#fff;color:var(--ink);border:1px solid #dde2e8!important;border-radius:16px;padding:20px 16px;box-shadow:0 1px 2px #172d540a,0 4px 16px #172d540d;transition:border-color .15s,box-shadow .15s}
+.stat-cards>.stat-tile:hover,.stat-cards>.stat-tile:focus-visible{background:#fff;border-color:var(--navy)!important;box-shadow:0 6px 20px #172d541f}
+.stat-cards .stat-tile svg{color:var(--navy);border:0;background:#eef2f8;width:42px;height:42px;padding:10px;border-radius:12px}
+.stat-cards .stat-tile strong{color:var(--navy);font-size:28px}
+.stat-cards .stat-tile span{color:var(--muted);font-size:13px}
+.stat-cards .stat-tile small{color:var(--accent);opacity:1;font-weight:600}
+@media(max-width:900px){.hero-stats.stat-cards{grid-template-columns:repeat(2,1fr);gap:12px}.stat-cards>.stat-tile:nth-child(n){border-top:1px solid #dde2e8}}
