@@ -461,3 +461,11 @@ h2,h3,.panel-head h2{color:var(--navy)}
 .stat-cards .stat-tile span{color:var(--muted);font-size:13px}
 .stat-cards .stat-tile small{color:var(--accent);opacity:1;font-weight:600}
 @media(max-width:900px){.hero-stats.stat-cards{grid-template-columns:repeat(2,1fr);gap:12px}.stat-cards>.stat-tile:nth-child(n){border-top:1px solid #dde2e8}}
+/* V2.4.8: the four cards sit in their own frame; white cards with the nav-bar shadow; legible "details" link */
+.stat-frame{background:#e9edf3;border:1px solid #dbe1e9;border-radius:20px;padding:16px;margin-bottom:24px}
+.stat-frame .hero-stats.stat-cards{margin:0}
+.stat-cards>.stat-tile,.stat-cards>.stat-tile+.stat-tile{background:#fff!important;border:0!important;box-shadow:0 10px 24px #172d5426}
+.stat-cards>.stat-tile:hover,.stat-cards>.stat-tile:focus-visible{box-shadow:0 14px 30px #172d5440;outline:2px solid var(--navy)}
+.stat-cards .stat-tile small{margin-top:8px;background:var(--navy);color:#fff;font-size:12px;font-weight:600;padding:4px 14px;border-radius:999px;opacity:1}
+@media(max-width:900px){.stat-frame{padding:12px;border-radius:16px}.stat-cards>.stat-tile:nth-child(n){border-top:0}}
+.stat-cards .stat-tile span{margin-bottom:8px}.stat-cards .stat-tile small{margin-top:auto}
