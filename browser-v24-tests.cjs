@@ -117,6 +117,32 @@ let passed=0;
    await scenario(p,{asOfDate:'2026-11-25'});await act(p,'step').click();
    await expect(p.locator('.filing-availability')).toContainText('بعد انتهاء المدة');await shot(p,'v24-appeal');
   });
+  await run('V2.4.9: labour cassation requests, new agent party with POA, civil claim needs the prosecution approval',async p=>{
+   await create(p,'cassation');
+   await p.locator('[data-action="pick-case"][data-number="02/2026/02002/1"][data-judgment="L-01"]').click();
+   await expect(p.locator('.filing-availability')).toBeVisible();await expect(p.locator('[data-party-role]')).toHaveCount(1);
+   await fill(p);
+   await act(p,'open-party').click();
+   await field(p,'partyEditor.identity').fill('DEMO-ID-003');await field(p,'partyEditor.identity').blur();
+   await field(p,'partyEditor.role').selectOption('وكيل جديد بوكالة (غير مدرج في الدعوى)');
+   await expect(field(p,'partyEditor.agencyNumber')).toBeVisible();
+   await field(p,'partyEditor.agencyNumber').fill('POA-7788');
+   await field(p,'partyEditor.principalId').selectOption({index:1});
+   await field(p,'partyEditor.mobile').fill('36000002');await shot(p,'v249-agent');await act(p,'add-party').click();
+   await expect(p.locator('#modal')).not.toBeVisible();
+   await expect(p.locator('#field-parties')).toContainText('وكيل بوكالة');await expect(p.locator('#field-parties')).toContainText('POA-7788');
+   await next(p,'موضوع الدعوى والمحكمة');
+   await expect(p.locator('.subs-table')).toContainText('إلغاء أو نقض الحكم والإحالة – من العامل');await shot(p,'v249-labour');
+  });
+  await run('V2.4.9: civil claim before the prosecution makes its approval a required attachment',async p=>{
+   await create(p);await fill(p);await next(p,'موضوع الدعوى والمحكمة');
+   await field(p,'topic.main').selectOption('civil');
+   await field(p,'subEditor.name').selectOption('طلب الادعاء بالحق المدني أمام النيابة');await field(p,'subEditor.amount').fill('500');await field(p,'subEditor.reason').fill('تعويض عن ضرر الجريمة');await act(p,'add-subtopic').click();
+   await act(p,'save-topic').click();await expect(p.locator('.court-single')).toBeVisible();
+   await next(p,'المرفقات وطريقة الجلسة');
+   const row=p.locator('#field-files-prosecution-approval');await expect(row).toContainText('موافقة النيابة العامة');await expect(row).toContainText('مطلوب');
+   await act(p,'next').click();await expect(p.locator('.error-summary')).toContainText('موافقة النيابة');await shot(p,'v249-prosecution');
+  });
   await run('direct appeal without a case number uses the fixed fee',async p=>{
    await create(p,'appeal');await p.locator('[data-bind="mode"][value="direct"]').check();
    await field(p,'direct').selectOption('pdp');await expect(p.locator('#main')).toContainText('المحكمة الكبرى المدنية');

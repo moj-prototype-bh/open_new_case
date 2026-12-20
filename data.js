@@ -20,6 +20,8 @@
   challengeMappings:[
    {initialType:'مدنية',appealType:'استئناف مدني',cassationTypes:['تمييز مدني']},
    {initialType:'تجارية',appealType:'استئناف تجاري',cassationTypes:['تمييز تجاري']},
+   {initialType:'عمالية - من العامل',appealType:'استئناف عمالي',cassationTypes:['تمييز عمالي']},
+   {initialType:'جنائية',appealType:'استئناف جنائي',cassationTypes:['تمييز جنائي']},
    {initialType:'تنفيذ',appealType:'استئناف قرارات التنفيذ',cassationTypes:[],internal:true},
    {initialType:'غرفة البحرين لتسوية المنازعات',appealType:'حكم غرفة البحرين لتسوية المنازعات',cassationTypes:['تمييز أحكام غرفة البحرين لتسوية المنازعات'],internal:true}
   ],
@@ -27,18 +29,25 @@
   directFilings:[
    {id:'lawyer-reg',route:'appeal',label:'استئناف قرار رفض قيد محامٍ',court:'محكمة الاستئناف العليا المدنية'},
    {id:'discipline',route:'appeal',label:'الطعن على قرار حفظ الشكوى التأديبية',court:'محكمة الاستئناف العليا المدنية'},
-   {id:'pdp',route:'appeal',label:'الطعن على قرار هيئة حماية البيانات الشخصية',court:'المحكمة الكبرى المدنية'},
+   {id:'pdp',route:'appeal',label:'الطعن على قرار هيئة حماية البيانات الشخصية',court:'المحكمة الكبرى المدنية',requests:['إلغاء أو نقض الحكم والإحالة']},
    {id:'expropriation',route:'appeal',label:'استئناف شرعي لدعاوى استملاك عقار',court:'محكمة الاستئناف العليا الشرعية'},
    {id:'candidates',route:'appeal',label:'قيد / تعديل / إضافة / إلغاء في جدول المرشحين (بلدي / نيابي)',court:'المحكمة الكبرى المدنية'},
    {id:'voters',route:'appeal',label:'قيد / تعديل / إضافة / إلغاء في جدول الناخبين',court:'المحكمة الكبرى المدنية'},
-   {id:'elections',route:'appeal',label:'الطعن في نتيجة الانتخابات (بلدي / نيابي)',court:'محكمة الاستئناف العليا المدنية'},
+   {id:'elections',route:'appeal',label:'الطعن في نتيجة الانتخابات (بلدي / نيابي)',court:'محكمة الاستئناف العليا المدنية',requests:['طلب الطعن في الانتخابات']},
    {id:'bcdr-direct',route:'cassation',label:'تمييز غرفة البحرين لتسوية المنازعات التجارية',court:'محكمة التمييز',enabled:false,note:'غير مفعّل إلكترونيًا — يُقيد عبر رقم حكم الغرفة أو لدى المحكمة.'}
   ],
   directFee:{kind:'fixed',fils:20000},
   // V2.4: the appeal court follows the court that issued the judgment.
   appealCourtMap:{'الصغرى المدنية':'المحكمة الكبرى المدنية بصفتها الاستئنافية','الكبرى المدنية':'محكمة الاستئناف العليا المدنية','محكمة التنفيذ':'المحكمة الكبرى المدنية بصفتها الاستئنافية'},
   // V2.4: request options in challenges are restricted.
-  challengeRequests:{appeal:['إلغاء الحكم','تعديل الحكم'],cassation:['نقض الحكم والإحالة','إلغاء الحكم']},
+  challengeRequests:{appeal:['إلغاء الحكم','تعديل الحكم'],cassation:['نقض الحكم والإحالة','إلغاء الحكم','إلغاء أو نقض الحكم والإحالة','إلغاء أو نقض الحكم والإحالة – وقف التنفيذ']},
+  // V2.4.9: cassation requests that depend on the case jurisdiction (others use challengeRequests.cassation).
+  cassationRequestsByJurisdiction:{
+   'جنائي':['إلغاء أو نقض الحكم والإحالة – عقوبة سالبة للحرية','إلغاء أو نقض الحكم والإحالة – الغرامة'],
+   'عمالي':['إلغاء أو نقض الحكم والإحالة – من العامل','إلغاء أو نقض الحكم والإحالة – من رب العمل']
+  },
+  // V2.4.9: a new agent (with a POA) who is not a party in the earlier case can be added as a party.
+  newAgentRole:'وكيل جديد بوكالة (غير مدرج في الدعوى)',
   applicantRoles: [{id:'self',label:'مقدم الطلب لشخصه'},{id:'agency',label:'وكيل بوكالة'},{id:'lawfirm',label:'ممثل قانوني عن مكتب محاماة'},{id:'government',label:'ممثل قانوني لجهة حكومية'}],
   governments:['أمانة العاصمة','وزارة العدل والشؤون الإسلامية والأوقاف','إدارة الإصلاح والتأهيل','إدارة الاستملاك والتعويض'],
   // V2.4: identity types aligned with the court system.
@@ -60,7 +69,7 @@
   //  F = unknown value (own fixed fee, not summed)
   //  S = special formula (needs its own inputs)
   topics: [
-   {id:'civil',label:'مطالبات أو تعويضات مدنية',claims:true,sub:[{name:'مطالبة مالية',kind:'P'},{name:'تعويض عن ضرر مادي',kind:'P'},{name:'تعويض عن ضرر معنوي',kind:'P'},{name:'ندب خبير',kind:'F',fils:10000}]},
+   {id:'civil',label:'مطالبات أو تعويضات مدنية',claims:true,sub:[{name:'مطالبة مالية',kind:'P'},{name:'تعويض عن ضرر مادي',kind:'P'},{name:'تعويض عن ضرر معنوي',kind:'P'},{name:'ندب خبير',kind:'F',fils:10000},{name:'طلب الادعاء بالحق المدني أمام النيابة',kind:'P',requiresDoc:'prosecution-approval'}]},
    {id:'contract',label:'مطالبات عقود المقاولات',claims:true,sub:[{name:'مستحقات عقد المقاولة',kind:'P'},{name:'تعويض عن التأخير في تنفيذ المقاولة',kind:'P'},{name:'تكلفة إصلاح أعمال المقاولة',kind:'P'}]},
    {id:'interference',label:'منع التعرض',sub:[{name:'منع التعرض للحيازة',kind:'F',fils:10000},{name:'تعويض عن التعرض',kind:'P'}]},
    {id:'property',label:'وضع اليد على العقار',sub:[{name:'استرداد حيازة العقار',kind:'F',fils:20000},{name:'تعويض عن وضع اليد على العقار',kind:'P'}]},
@@ -91,6 +100,15 @@
      {id:'J-02',label:'الحكم الاستئنافي التجريبي الثاني · 15/10/2026',date:'2026-10-15',deadline:'2026-11-10',eligible:true},
      {id:'J-03',label:'حكم غير متاح للتمييز — مثال تجريبي',date:'2026-10-20',deadline:'2026-11-20',eligible:false,reason:'حالة الحكم المحدد لا تتيح التمييز في هذا السيناريو.'},
      {id:'J-04',label:'حكم بانتظار بيانات المدة — مثال تجريبي',date:'2026-10-21',deadline:null,eligible:true}]},
+   // V2.4.9: labour and criminal appeal judgments, to show the jurisdiction-specific cassation requests.
+   {route:'cassation',number:'02/2026/02002/1',type:'استئناف عمالي',originalType:'عمالية - من العامل',jurisdiction:'عمالي',court:'محكمة الاستئناف العليا المدنية',state:'محسومة — تجريبية',original:'01/2026/01055/1',topic:'civil',
+    parties:[{identityType:'personal',identity:'DEMO-USER-01',originalRole:'المستأنف',applicant:true},{identityType:'company',identity:'DEMO-CR-001',originalRole:'المستأنف ضده'}],
+    requests:[{name:'مستحقات عمالية',amount:'3000.000'}],
+    judgments:[{id:'L-01',label:'الحكم الاستئنافي العمالي · 05/10/2026',date:'2026-10-05',deadline:'2026-11-25',eligible:true,amount:'3000.000'}]},
+   {route:'cassation',number:'02/2026/02003/1',type:'استئناف جنائي',originalType:'جنائية',jurisdiction:'جنائي',court:'محكمة الاستئناف العليا الجنائية',state:'محسومة — تجريبية',original:'01/2026/01066/1',topic:'civil',
+    parties:[{identityType:'personal',identity:'DEMO-USER-01',originalRole:'المستأنف',applicant:true},{identityType:'personal',identity:'DEMO-ID-002',originalRole:'المستأنف ضده'}],
+    requests:[{name:'الحكم الجنائي',amount:'500.000'}],
+    judgments:[{id:'C-01',label:'الحكم الاستئنافي الجنائي · 07/10/2026',date:'2026-10-07',deadline:'2026-11-25',eligible:true,amount:'500.000'}]},
    // V2: first-instance case still pending; only decisions listed in interimAppealPolicy can be appealed now.
    {route:'appeal',number:'01/2026/01077/1',type:'تجارية',originalType:'تجارية',jurisdiction:'تجاري',court:'الكبرى المدنية',state:'منظورة — لم تحسم',pending:true,original:'01/2026/01077/1',topic:'civil',
     parties:[{identityType:'company',identity:'DEMO-CR-001',originalRole:'المدعي',applicant:true},{identityType:'personal',identity:'DEMO-ID-002',originalRole:'المدعى عليه'}],
@@ -121,7 +139,8 @@
    {id:'other',name:'مستندات أخرى',required:false},
    {id:'translation',name:'الترجمة المعتمدة للمستندات المقدمة',required:false},
    {id:'expert',name:'تقارير الخبراء - إن وجدت',required:false},
-   {id:'criminal',name:'الحكم الجنائي مع ما يفيد إعلانه وعدم استئنافه',required:false}
+   {id:'criminal',name:'الحكم الجنائي مع ما يفيد إعلانه وعدم استئنافه',required:false},
+   {id:'prosecution-approval',name:'موافقة النيابة العامة على الادعاء بالحق المدني',required:false}
   ],
   requestPolicy:{requiredCaseTypes:['مدنية','تجارية','دعاوى المطالبات الصغيرة - مدني','دعاوى الفواتير - مدني']},
   demoRules:{asOfDate:'2026-11-12',maxFileBytes:10*1024*1024,maxFilesPerCategory:3,extensions:['pdf','png','jpg','jpeg'],amountDecimals:3},

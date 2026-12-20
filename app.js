@@ -121,7 +121,7 @@ document.addEventListener('change',event=>{
  if(el.matches('[data-bind="partyEditor.identity"]')&&el.tagName==='INPUT'){autoLookupParty();return;}
  if(el.matches('[data-bind]')){
   const path=el.dataset.bind;
-  boundChange(el,['applicant.role','applicant.agencyKind','partyEditor.identityType','topic.main','topic.courtId','reference.judgment','caseType','subEditor.name','session'].includes(path)||(path==='partyEditor.identity'&&el.tagName==='SELECT'));
+  boundChange(el,['applicant.role','applicant.agencyKind','partyEditor.identityType','partyEditor.role','topic.main','topic.courtId','reference.judgment','caseType','subEditor.name','session'].includes(path)||(path==='partyEditor.identity'&&el.tagName==='SELECT'));
   // Text fields have already updated on input; refresh conditional address controls on radio change.
  }
 });
@@ -467,7 +467,8 @@ async function fillDemo(){
    if(a.agencyKind==='foreign'){a.agency='EXT-POA-77';a.otherAgency={type:a.otherAgency?.type||'external',issuer:'كاتب عدل تجريبي',date:'2026-01-15'};}
    else{a.agency='DEMO-POA-001';a.agencyCheck=D.lookupAgency('DEMO-POA-001',d.route);D.setPrincipals(d,[a.agencyCheck.principals[0].identity]);}
   }
-  if(d.route!=='initial'&&!d.direct){
+  if(d.route!=='initial'&&!d.direct&&d.reference.status==='verified'){d.caseType=d.caseType||D.caseTypeOptions(d)[0]||'';}// keep the case the user picked
+  else if(d.route!=='initial'&&!d.direct){
    d.reference.number=d.route==='appeal'?'01/2026/01001/1':'02/2026/02001/1';
    const r=D.lookupReference(d.route,d.reference.number,d.demo.reference);d.reference={...d.reference,...r,judgment:r.status==='verified'?'J-01':''};
    if(r.status==='verified'){d.reference.number=r.data.number;d.topic.main=r.data.topic;D.syncCaseParties(d,r.data);d.subtopics=D.defaultChallengeRequests(d);}

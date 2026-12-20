@@ -9,7 +9,7 @@ test('case numbers use the requested format without changing legacy storage keys
 });
 test('notifications combine search, type and remaining-time filters and sort nearest first',()=>{
  const demo={asOfDate:'2026-11-12'},all=D.filingNotifications(demo);
- assert.deepEqual(all.filter(x=>x.availability.allowed&&!x.availability.late).map(x=>x.availability.remainingDays),[2,4,5,6,7,8,12]);
+ assert.deepEqual(all.filter(x=>x.availability.allowed&&!x.availability.late).map(x=>x.availability.remainingDays),[2,4,5,6,7,8,12,13,13]);
  assert.equal(D.filingNotifications(demo,{route:'appeal',remaining:'3'}).length,1);
  assert.ok(D.filingNotifications(demo,{remaining:'expired'}).every(x=>x.availability.status==='late'));
  assert.equal(D.filingNotifications(demo,{query:'NO-MATCH'}).length,0);

@@ -54,7 +54,7 @@ test('direct filings need no case number, use a fixed fee and the configured cou
  assert.deepEqual(D.caseTypeOptions(d),['الطعن على قرار هيئة حماية البيانات الشخصية']);
  assert.equal(D.appealAvailability(d).allowed,true);
  assert.equal(D.courtsFor(d)[0].name,'المحكمة الكبرى المدنية');
- const reqs=D.defaultChallengeRequests(d);assert.equal(reqs[0].name,'إلغاء الحكم');
+ const reqs=D.defaultChallengeRequests(d);assert.equal(reqs[0].name,'إلغاء أو نقض الحكم والإحالة');
  d.subtopics=reqs;assert.equal(D.baseFee(d).fils,C.directFee.fils);
  assert.equal(C.directFilings.filter(x=>x.route==='appeal').length,7);
  const b=D.createDraft('cassation');b.direct='bcdr-direct';assert.ok(D.validateStep(b,0).some(e=>e.field==='direct'));
@@ -65,7 +65,7 @@ test('challenge requests are limited; the default request carries the judged amo
  assert.equal(a.subtopics[0].amount,'1450.000');
  assert.equal(D.courtsFor(a)[0].name,'المحكمة الكبرى المدنية بصفتها الاستئنافية');assert.equal(D.courtsFor(a)[0].auto,true);
  const c=D.createLinkedDraft('cassation','02/2026/02001/1','J-01');
- assert.deepEqual(D.subOptions(c).map(x=>x.name),['نقض الحكم والإحالة','إلغاء الحكم']);
+ assert.deepEqual(D.subOptions(c).map(x=>x.name),['نقض الحكم والإحالة','إلغاء الحكم','إلغاء أو نقض الحكم والإحالة','إلغاء أو نقض الحكم والإحالة – وقف التنفيذ']);
  const e=D.createLinkedDraft('appeal','05/2026/05001/1','E-01');assert.equal(e.subtopics[0].name,'استئناف قرار قاضي التنفيذ');
  assert.equal(D.subFee(e,e.subtopics[0]).fils,22000);
 });
@@ -148,4 +148,37 @@ test('listed identity types accept only a record from their list (ID and matchin
   assert.ok(D.validateParty({...ok,name:'اسم مكتوب يدويًا'},d).some(e=>e.field==='partyEditor.identity'),type+' rejects a typed name');
  }
  for(const t of ['personal','passport','gcc','company'])assert.equal(D.isListed(t),false);
+});
+// V2.4.9 requirements.
+test('cassation requests follow the jurisdiction; elections and data-authority challenges have their own request',()=>{
+ const l=D.createLinkedDraft('cassation','02/2026/02002/1','L-01');
+ assert.deepEqual(D.subOptions(l).map(x=>x.name),['إلغاء أو نقض الحكم والإحالة – من العامل','إلغاء أو نقض الحكم والإحالة – من رب العمل']);
+ assert.deepEqual(D.caseTypeOptions(l),['تمييز عمالي']);
+ const c=D.createLinkedDraft('cassation','02/2026/02003/1','C-01');
+ assert.deepEqual(D.subOptions(c).map(x=>x.name),['إلغاء أو نقض الحكم والإحالة – عقوبة سالبة للحرية','إلغاء أو نقض الحكم والإحالة – الغرامة']);
+ assert.deepEqual(D.caseTypeOptions(c),['تمييز جنائي']);
+ const e=D.createDraft('appeal');e.direct='elections';assert.deepEqual(D.subOptions(e).map(x=>x.name),['طلب الطعن في الانتخابات']);
+ const p=D.createDraft('appeal');p.direct='pdp';assert.deepEqual(D.subOptions(p).map(x=>x.name),['إلغاء أو نقض الحكم والإحالة']);
+});
+test('a civil claim before the Public Prosecution makes the prosecution approval a required attachment',()=>{
+ const d=initialDraft();d.topic.main='civil';
+ assert.ok(D.subOptions(d).some(x=>x.name==='طلب الادعاء بالحق المدني أمام النيابة'));
+ assert.equal(D.docsFor(d).some(x=>x.id==='prosecution-approval'),false);
+ d.subtopics=[{name:'طلب الادعاء بالحق المدني أمام النيابة',amount:'100'}];
+ const doc=D.docsFor(d).find(x=>x.id==='prosecution-approval');assert.ok(doc);assert.equal(doc.required,true);
+});
+test('a new agent with a POA (not in the case) can be added as a party linked to a principal',()=>{
+ const d=D.createLinkedDraft('cassation','02/2026/02001/1','J-01');
+ assert.ok(D.partyRoles(d).includes(C.newAgentRole));
+ const principal=d.parties.find(p=>!p.isApplicant);principal.role='المطعون ضده';
+ const agent={...D.party(),id:'',identityType:'personal',identity:'DEMO-ID-003',name:'راجيش كومار نائر',gender:'ذكر',nationality:'هندي',mobile:'33334445',role:C.newAgentRole};
+ const errs=D.validateParty(agent,d).map(e=>e.field);
+ assert.ok(errs.includes('partyEditor.agencyNumber'));assert.ok(errs.includes('partyEditor.principalId'));
+ Object.assign(agent,{agencyNumber:'POA-7788',principalId:principal.id});
+ assert.deepEqual(D.validateParty(agent,d),[]);
+ d.parties.forEach(p=>{if(!p.role)p.role='المطعون ضده';});
+ d.parties.push({...agent,id:'AG-1'});
+ assert.ok(!D.validateStep(d,0).some(e=>e.field==='parties'&&/صفة كل طرف|الوكيل الجديد/.test(e.message)));
+ d.parties=d.parties.filter(p=>p.id!==principal.id);
+ assert.ok(D.validateStep(d,0).some(e=>/الوكيل الجديد/.test(e.message)));
 });

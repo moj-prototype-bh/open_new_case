@@ -225,6 +225,7 @@ function topic(d){
 function partyStatus(p){
  if(p.isApplicant)return '<span class="badge green">'+icon('check')+' مقدم الطلب</span>';
  if(p.principal)return '<span class="badge green">'+icon('check')+' موكل من الوكالة</span>';
+ if(D.isNewAgent(p))return '<span class="badge navy">وكيل بوكالة</span>';
  if(p.identityType==='government')return '<span class="badge green">جهة حكومية</span>';
  if(D.isListed(p.identityType))return '<span class="badge green">'+icon('check')+' من القائمة المعتمدة</span>';
  return p.lookup?.status==='verified'?'<span class="badge green">'+icon('check')+' مرتبط بـ'+esc(p.lookup.source)+'</span>':'<span class="badge amber">إدخال يدوي</span>';
@@ -233,7 +234,7 @@ function partyTable(d,editable=true){
  const roles=C.routes[d.route].roles;
  return '<div class="table-wrap parties-table" id="'+fieldId('parties')+'" tabindex="-1"><table><thead><tr><th>الطرف</th><th>الصفة</th><th>التواصل</th><th>الحالة</th>'+(editable?'<th>الإجراء</th>':'')+'</tr></thead><tbody>'+d.parties.map(p=>{
   const fixed=p.isApplicant||p.principal;
-  const role=editable&&!fixed&&p.source==='case'?'<select class="role-inline '+(roles.includes(p.role)?'':'invalid')+'" data-party-role="'+p.id+'" aria-label="صفة '+esc(D.displayName(p)||p.identity)+'"><option value="">اختر الصفة</option>'+roles.map(r=>'<option '+(r===p.role?'selected':'')+'>'+esc(r)+'</option>').join('')+'</select>':'<span class="role-fixed">'+esc(p.role||'—')+'</span>';
+  const role=editable&&!fixed&&p.source==='case'?'<select class="role-inline '+(roles.includes(p.role)?'':'invalid')+'" data-party-role="'+p.id+'" aria-label="صفة '+esc(D.displayName(p)||p.identity)+'"><option value="">اختر الصفة</option>'+roles.map(r=>'<option '+(r===p.role?'selected':'')+'>'+esc(r)+'</option>').join('')+'</select>':'<span class="role-fixed">'+esc(p.role||'—')+'</span>'+(D.isNewAgent(p)?'<small>عن: '+esc(D.displayName(d.parties.find(x=>x.id===p.principalId)||{})||'—')+' · وكالة <bdi>'+esc(p.agencyNumber)+'</bdi></small>':'');
   const details=D.isIndividual(p)&&!D.isBahrainiLinked(p)&&(p.gender||p.nationality)?' · '+esc([p.gender,p.nationality].filter(Boolean).join(' · ')):'';
   return '<tr'+(p.isApplicant?' class="applicant-row"':'')+'><td data-label="الطرف"><strong>'+esc(D.displayName(p)||'—')+(p.isApplicant?' <span class="badge">مقدم الطلب</span>':'')+'</strong><small>'+esc(C.identityTypes.find(t=>t.id===p.identityType)?.label||p.identityType)+' · <bdi>'+esc(p.identity)+'</bdi>'+details+'</small></td><td data-label="الصفة" class="role-cell">'+role+(p.originalRole?'<small>صفته في الدعوى السابقة: '+esc(p.originalRole)+'</small>':'')+'</td><td data-label="التواصل"><small><bdi>'+esc(p.mobile||'—')+'</bdi></small><small><bdi>'+esc(p.email||'')+'</bdi></small></td><td data-label="الحالة">'+partyStatus(p)+(p.source==='case'?'<small>من الدعوى السابقة</small>':'')+'</td>'+(editable?'<td data-label="الإجراء">'+(fixed?'<small>الصفة ثابتة</small>':'<button class="icon-button" data-action="edit-party" data-id="'+p.id+'" aria-label="تعديل الطرف '+esc(D.displayName(p)||p.identity)+'">'+icon('edit')+'</button><button class="icon-button" data-action="delete-party" data-id="'+p.id+'" aria-label="حذف الطرف '+esc(D.displayName(p)||p.identity)+'">'+icon('trash')+'</button>')+'</td>':'')+'</tr>';
  }).join('')+'</tbody></table></div>';
@@ -260,7 +261,8 @@ function partyModal(d,errorList=[]){
  (!government?'<div class="full" id="identity-result" aria-live="polite">'+(lookup.message?notice(esc(lookup.message),tone):'')+'</div>':'')+
  input(individual?'اسم الطرف':government?'اسم '+listLabel:'الاسم','partyEditor.name',nameValue,{required:true,readonly:government||(linked&&!!p.name),full:!individual,help:government?'يُعبأ تلقائيًا من القائمة.':linked&&p.identityType==='personal'?'يظهر الاسم الأول والثاني فقط حفاظًا على الخصوصية.':''})+
  (individual?'<div class="gn-field" id="gn-gender"'+(hideGN?' hidden':'')+'>'+select('الجنس','partyEditor.gender',p.gender,['ذكر','أنثى'],true)+'</div><div class="gn-field" id="gn-nationality"'+(hideGN?' hidden':'')+'>'+combo('الجنسية','partyEditor.nationality',p.nationality,C.nationalities,{required:true,placeholder:'ابحث عن الجنسية'})+'</div>':'')+
- select('صفة الطرف','partyEditor.role',p.role,C.routes[d.route].roles,true)+
+ select('صفة الطرف','partyEditor.role',p.role,D.partyRoles(d),true)+
+ (D.isNewAgent(p)?'<div class="full">'+notice('وكيل جديد بموجب وكالة، غير مدرج في الدعوى السابقة. أدخل رقم الوكالة واختر الطرف الذي يمثله.','info')+'</div>'+input('رقم الوكالة','partyEditor.agencyNumber',p.agencyNumber,{required:true,ltr:true,placeholder:'رقم الوكالة الموثقة'})+select('الموكل (الطرف الذي يمثله)','partyEditor.principalId',p.principalId,D.agentPrincipals(d,p.id).map(x=>({id:x.id,label:(D.displayName(x)||x.identity)+' — '+x.role})),true):'')+
  input('رقم الهاتف النقال','partyEditor.mobile',p.mobile,{type:'tel',ltr:true,placeholder:'3XXXXXXX',help:'الهاتف أو البريد الإلكتروني: أحدهما إلزامي. الهاتف بحريني من 8 أرقام.'})+input('البريد الإلكتروني','partyEditor.email',p.email,{type:'email',ltr:true,placeholder:'name@example.com'})+'</div>',btn('إلغاء','cancel-party','secondary')+btn(p.id?'حفظ تعديل الطرف':'إضافة الطرف','add-party','primary','plus'));
 }
 function attachments(d){
